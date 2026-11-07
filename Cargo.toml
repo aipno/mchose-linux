@@ -3,8 +3,8 @@ name = "mchose"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "Userspace Linux configurator for MCHOSE gaming mice"
-repository = "https://git.iswxl.cn/aipno/mchose-linux"
+description = "Userspace Linux configurator for MCHOSE gaming mice, keyboards and headsets"
+repository = "https://github.com/aipno/mchose-linux"
 
 [dependencies]
 serde_json = "1"

@@ -2,9 +2,10 @@
 
 use std::ffi::{c_int, c_ulong};
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read, Write};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 const IOC_WRITE: u32 = 1;
 const IOC_READ: u32 = 2;
@@ -21,8 +22,18 @@ fn get_feature_request(len: usize) -> c_ulong {
     ioc(IOC_WRITE | IOC_READ, b'H' as u32, 0x07, len as u32)
 }
 
+#[repr(C)]
+struct PollFd {
+    fd: c_int,
+    events: i16,
+    revents: i16,
+}
+
+const POLLIN: i16 = 0x001;
+
 unsafe extern "C" {
     fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+    fn poll(fds: *mut PollFd, nfds: c_ulong, timeout: c_int) -> c_int;
 }
 
 pub struct HidRaw {
@@ -65,6 +76,33 @@ impl HidRaw {
         } else {
             Ok(rc as usize)
         }
+    }
+
+    /// WRITE on hidraw sends an output report. `buf[0]` is the report ID.
+    pub fn write_report(&self, buf: &[u8]) -> io::Result<()> {
+        (&self.file).write_all(buf)
+    }
+
+    /// READ on hidraw returns one input report. `buf[0]` is the report ID.
+    /// Returns `TimedOut` when the device sends nothing within `timeout`.
+    pub fn read_report(&self, buf: &mut [u8], timeout: Duration) -> io::Result<usize> {
+        let mut pfd = PollFd {
+            fd: self.file.as_raw_fd(),
+            events: POLLIN,
+            revents: 0,
+        };
+        let millis = timeout.as_millis().min(c_int::MAX as u128) as c_int;
+        let rc = unsafe { poll(&mut pfd, 1, millis) };
+        if rc < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if rc == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "no HID input report",
+            ));
+        }
+        (&self.file).read(buf)
     }
 }
 
@@ -120,16 +158,26 @@ pub fn nodes() -> io::Result<Vec<Node>> {
 }
 
 /// True when the report descriptor declares usage page 0xFF01, the vendor
-/// collection the configuration protocol lives on.
+/// collection the mouse configuration protocol lives on.
 pub fn has_config_collection(descriptor: &[u8]) -> bool {
     descriptor.windows(3).any(|w| w == [0x06, 0x01, 0xFF])
 }
 
-pub fn candidates() -> io::Result<Vec<Node>> {
-    Ok(nodes()?
-        .into_iter()
-        .filter(|n| matches!(n.vid, 0x5253 | 0x3837) && has_config_collection(&n.descriptor))
-        .collect())
+/// Keyboard vendor collection: usage page 0xFF00, feature report 0x06 with
+/// 519 data bytes (the wired K99 V2 configuration channel).
+pub fn has_keyboard_collection(descriptor: &[u8]) -> bool {
+    descriptor.windows(3).any(|w| w == [0x06, 0x00, 0xFF])
+        && descriptor.windows(4).any(|w| w == [0x96, 0x07, 0x02, 0xB1])
+}
+
+/// BLK headset control collection: usage page 0xFF90 output/input report
+/// 0x55 (battery, audio mode) and usage page 0xFF22 feature report 0xAA
+/// (firmware version).
+pub fn has_headset_collection(descriptor: &[u8]) -> bool {
+    descriptor.windows(3).any(|w| w == [0x06, 0x90, 0xFF])
+        && descriptor.windows(2).any(|w| w == [0x85, 0x55])
+        && descriptor.windows(3).any(|w| w == [0x06, 0x22, 0xFF])
+        && descriptor.windows(2).any(|w| w == [0x85, 0xAA])
 }
 
 #[cfg(test)]
@@ -146,6 +194,27 @@ mod tests {
     fn plain_mouse_is_not_a_config_interface() {
         let descriptor = [0x05, 0x01, 0x09, 0x02, 0xA1, 0x01];
         assert!(!has_config_collection(&descriptor));
+    }
+
+    #[test]
+    fn keyboard_vendor_collection_is_detected() {
+        let descriptor = [
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x06, 0x15, 0x00, 0x26, 0xFF, 0x00,
+            0x75, 0x08, 0x95, 0x07, 0x09, 0x02, 0x81, 0x00, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x19,
+            0x01, 0x29, 0x02, 0x75, 0x08, 0x96, 0x07, 0x02, 0xB1, 0x02,
+        ];
+        assert!(has_keyboard_collection(&descriptor));
+        assert!(!has_keyboard_collection(&[0x06, 0x01, 0xFF]));
+    }
+
+    #[test]
+    fn headset_vendor_collection_is_detected() {
+        let descriptor = [
+            0x06, 0x90, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x55, 0x15, 0x00, 0x26, 0xFF, 0x00,
+            0x75, 0x08, 0x95, 0x3F, 0x82, 0x02, 0x01, 0x09, 0x04, 0x91, 0x02, 0xC0, 0x06, 0x22,
+            0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, 0xAA, 0xB2, 0x02, 0x01, 0xC0,
+        ];
+        assert!(has_headset_collection(&descriptor));
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! (64 bytes), payload XOR 0xFF, no checksum. See docs/PROTOCOL.md.
 
 use crate::hidraw::HidRaw;
+use crate::util::hex;
 use std::io;
 use std::sync::Mutex;
 use std::thread::sleep;
@@ -32,14 +33,6 @@ pub fn payload_len(report: u8) -> usize {
         SHORT => 20,
         _ => 64,
     }
-}
-
-pub fn hex(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// Send one frame. `body[0]` is the command; all bytes go out inverted.

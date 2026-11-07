@@ -2,3 +2,5 @@
 mchose-config-*.bin
 __pycache__/
 *.pyc
+.venv/
+*.pkg.tar.zst

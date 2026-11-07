@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PySide6/QML frontend for MCHOSE mice.
+"""PySide6/QML frontend for MCHOSE mice, keyboards and headsets.
 
 The Rust binary owns the HID protocol. The GUI keeps one `mchose serve`
 process alive and talks JSON Lines over stdin/stdout, so a click does not pay
@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -24,22 +25,48 @@ SLEEP_LABELS = ["关闭", "1 分钟", "3 分钟", "5 分钟", "10 分钟", "30 �
 PROFILE_LABELS = ["配置 1", "配置 2", "配置 3"]
 
 
+def parse_server_args(argv: list[str]) -> list[str]:
+    """Forward device selection to `mchose serve` and keep it away from Qt."""
+    out: list[str] = []
+    index = 0
+    while index < len(argv):
+        value = argv[index]
+        if value in ("--keyboard", "--mouse", "--headset"):
+            out.append(value)
+            index += 1
+        elif value == "--device" and index + 1 < len(argv):
+            out.extend(["--device", argv[index + 1]])
+            index += 2
+        else:
+            index += 1
+    return out
+
+
 def find_binary() -> str | None:
     override = os.environ.get("MCHOSE_BIN")
     if override and Path(override).exists():
         return override
+    # Prefer the checkout's build so a stale installed binary does not hide
+    # new RPC methods such as devices --json.
+    root = Path(__file__).resolve().parent.parent
+    local = root / "target/release/mchose"
+    if local.exists():
+        return str(local)
+    system = Path("/usr/bin/mchose")
+    if system.exists():
+        return str(system)
     found = shutil.which("mchose")
     if found:
         return found
-    root = Path(__file__).resolve().parent.parent
-    for candidate in (root / "target/release/mchose", Path.home() / ".local/bin/mchose"):
-        if candidate.exists():
-            return str(candidate)
+    installed = Path.home() / ".local/bin/mchose"
+    if installed.exists():
+        return str(installed)
     return None
 
 
 class Backend(QObject):
     dataChanged = Signal()
+    devicesChanged = Signal()
     dpiChanged = Signal()
     busyChanged = Signal()
     messageChanged = Signal()
@@ -47,6 +74,7 @@ class Backend(QObject):
     def __init__(self) -> None:
         super().__init__()
         self._bin = find_binary()
+        self._server_args = parse_server_args(sys.argv[1:])
         self._proc = QProcess(self)
         self._proc.readyReadStandardOutput.connect(self._on_stdout)
         self._proc.readyReadStandardError.connect(self._on_stderr)
@@ -66,6 +94,8 @@ class Backend(QObject):
         self._message = ""
         self._error = ""
         self._state: dict = {}
+        self._devices: list[dict] = []
+        self._device_index = -1
         self._dpi = [400, 800, 1600, 3200, 6400, 42000]
         self._active_stage = 0
         self._rate_index = 0
@@ -73,14 +103,99 @@ class Backend(QObject):
         self._sleep_index = 0
         self._lod_index = 0
         self._profile_index = 0
+        self._sleep_values = list(SLEEP_VALUES)
+        self._light_modes: list[dict] = []
+        self._light_mode_index = 0
+        self._brightness = 100
+        self._light_speed = 0
+        self._light_color = "#ffffff"
+        self._latency_index = 0
+        self._win_key_locked = False
+        self._mac_mode = False
+        self._audio_modes: list[dict] = []
+        self._audio_mode_index = 0
 
         if not self._bin:
             self._error = (
                 "找不到 mchose 可执行文件。请先运行 ./install.sh，"
                 "或设置 MCHOSE_BIN 指向 target/release/mchose。"
             )
+        else:
+            self._load_devices()
 
     # ------------------------------------------------------------- read-only
+
+    def _device_options(self) -> list[str]:
+        return [str(device.get("label", "?")) for device in self._devices]
+
+    def _device_index_prop(self) -> int:
+        return max(0, self._device_index)
+
+    def _load_devices(self) -> None:
+        if not self._bin:
+            return
+        try:
+            result = subprocess.run(
+                [self._bin, "devices", "--json"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            print(f"读取设备列表失败: {exc}", file=sys.stderr)
+            return
+        if result.returncode != 0:
+            print(result.stderr.strip(), file=sys.stderr)
+            return
+        try:
+            devices = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            print(f"设备列表不是 JSON: {exc}", file=sys.stderr)
+            return
+        if isinstance(devices, list):
+            self._devices = [item for item in devices if isinstance(item, dict)]
+        self._sync_device_index()
+        self.devicesChanged.emit()
+
+    def _sync_device_index(self) -> None:
+        if not self._devices:
+            self._device_index = -1
+            return
+        current = str(self._state.get("device", ""))
+        if current:
+            for index, device in enumerate(self._devices):
+                if device.get("path") == current:
+                    self._device_index = index
+                    return
+        forced = ""
+        if "--keyboard" in self._server_args:
+            forced = "keyboard"
+        elif "--headset" in self._server_args:
+            forced = "headset"
+        elif "--mouse" in self._server_args:
+            forced = "mouse"
+        if forced:
+            for index, device in enumerate(self._devices):
+                if device.get("kind") == forced:
+                    self._device_index = index
+                    return
+        explicit = ""
+        if "--device" in self._server_args:
+            index = self._server_args.index("--device")
+            if index + 1 < len(self._server_args):
+                explicit = self._server_args[index + 1]
+        if explicit:
+            for index, device in enumerate(self._devices):
+                if device.get("path") == explicit:
+                    self._device_index = index
+                    return
+        self._device_index = 0
+
+    def _is_keyboard(self) -> bool:
+        return self._state.get("kind") == "keyboard"
+
+    def _is_headset(self) -> bool:
+        return self._state.get("kind") == "headset"
 
     def _available(self) -> bool:
         return bool(self._state)
@@ -103,6 +218,11 @@ class Backend(QObject):
     def _charging(self) -> bool:
         return bool(self._state.get("charging", False))
 
+    def _charge_status(self) -> str:
+        return str(
+            self._state.get("charge_status") or ("充电中" if self._charging() else "")
+        )
+
     def _connected(self) -> bool:
         return bool(self._state.get("connected", False))
 
@@ -122,10 +242,18 @@ class Backend(QObject):
         return [lod.get("label", "?") for lod in self._state.get("lods", [])]
 
     def _sleep_options(self) -> list[str]:
+        if self._is_keyboard():
+            return ["关闭" if value == 0 else f"{value} 分钟" for value in self._sleep_values]
         return list(SLEEP_LABELS)
+
+    def _light_options(self) -> list[str]:
+        return [mode.get("name", "?") for mode in self._light_modes]
 
     def _profile_options(self) -> list[str]:
         return list(PROFILE_LABELS)
+
+    def _audio_options(self) -> list[str]:
+        return [mode.get("name", "?") for mode in self._audio_modes]
 
     # --------------------------------------------------------------- setters
 
@@ -150,7 +278,7 @@ class Backend(QObject):
 
     def _set_sleep_index(self, value: int) -> None:
         value = int(value)
-        if 0 <= value < len(SLEEP_VALUES) and value != self._sleep_index:
+        if 0 <= value < len(self._sleep_values) and value != self._sleep_index:
             self._sleep_index = value
             self.dataChanged.emit()
 
@@ -167,6 +295,51 @@ class Backend(QObject):
             self._profile_index = value
             self.dataChanged.emit()
 
+    def _set_light_mode_index(self, value: int) -> None:
+        value = int(value)
+        if 0 <= value < len(self._light_modes) and value != self._light_mode_index:
+            self._light_mode_index = value
+            self.dataChanged.emit()
+
+    def _set_brightness(self, value: int) -> None:
+        value = max(0, min(100, int(value)))
+        if value != self._brightness:
+            self._brightness = value
+            self.dataChanged.emit()
+
+    def _set_light_speed(self, value: int) -> None:
+        value = max(0, min(4, int(value)))
+        if value != self._light_speed:
+            self._light_speed = value
+            self.dataChanged.emit()
+
+    def _set_light_color(self, value: str) -> None:
+        if value != self._light_color:
+            self._light_color = value
+            self.dataChanged.emit()
+
+    def _set_latency_index(self, value: int) -> None:
+        value = 1 if int(value) else 0
+        if value != self._latency_index:
+            self._latency_index = value
+            self.dataChanged.emit()
+
+    def _set_win_key_locked(self, value: bool) -> None:
+        if value != self._win_key_locked:
+            self._win_key_locked = value
+            self.dataChanged.emit()
+
+    def _set_mac_mode(self, value: bool) -> None:
+        if value != self._mac_mode:
+            self._mac_mode = value
+            self.dataChanged.emit()
+
+    def _set_audio_mode_index(self, value: int) -> None:
+        value = int(value)
+        if 0 <= value < len(self._audio_modes) and value != self._audio_mode_index:
+            self._audio_mode_index = value
+            self.dataChanged.emit()
+
     # ------------------------------------------------------------- properties
 
     deviceAvailable = Property(bool, _available, notify=dataChanged)
@@ -174,8 +347,11 @@ class Backend(QObject):
     firmware = Property(str, _firmware, notify=dataChanged)
     connection = Property(str, _connection, notify=dataChanged)
     devicePath = Property(str, _device_path, notify=dataChanged)
+    deviceOptions = Property("QVariantList", _device_options, notify=devicesChanged)
+    deviceIndex = Property(int, _device_index_prop, notify=devicesChanged)
     battery = Property(int, _battery, notify=dataChanged)
     charging = Property(bool, _charging, notify=dataChanged)
+    chargeStatus = Property(str, _charge_status, notify=dataChanged)
     connected = Property(bool, _connected, notify=dataChanged)
     dpiValues = Property("QVariantList", _dpi_values, notify=dpiChanged)
     dpiMax = Property(int, _dpi_max, notify=dataChanged)
@@ -204,6 +380,41 @@ class Backend(QObject):
         int, lambda self: self._profile_index, _set_profile_index, notify=dataChanged
     )
 
+    isKeyboard = Property(bool, _is_keyboard, notify=dataChanged)
+    isHeadset = Property(bool, _is_headset, notify=dataChanged)
+    audioOptions = Property("QVariantList", _audio_options, notify=dataChanged)
+    audioMode = Property(
+        int,
+        lambda self: self._audio_mode_index,
+        _set_audio_mode_index,
+        notify=dataChanged,
+    )
+    lightOptions = Property("QVariantList", _light_options, notify=dataChanged)
+    lightMode = Property(
+        int, lambda self: self._light_mode_index, _set_light_mode_index, notify=dataChanged
+    )
+    brightness = Property(
+        int, lambda self: self._brightness, _set_brightness, notify=dataChanged
+    )
+    lightSpeed = Property(
+        int, lambda self: self._light_speed, _set_light_speed, notify=dataChanged
+    )
+    lightColor = Property(
+        str, lambda self: self._light_color, _set_light_color, notify=dataChanged
+    )
+    latencyOptions = Property(
+        "QVariantList", lambda self: ["标准模式", "速度模式"], notify=dataChanged
+    )
+    latencyIndex = Property(
+        int, lambda self: self._latency_index, _set_latency_index, notify=dataChanged
+    )
+    winKeyLocked = Property(
+        bool, lambda self: self._win_key_locked, _set_win_key_locked, notify=dataChanged
+    )
+    macMode = Property(
+        bool, lambda self: self._mac_mode, _set_mac_mode, notify=dataChanged
+    )
+
     busy = Property(bool, lambda self: self._busy, notify=busyChanged)
     statusMessage = Property(str, lambda self: self._message, notify=messageChanged)
     errorMessage = Property(str, lambda self: self._error, notify=messageChanged)
@@ -227,18 +438,56 @@ class Backend(QObject):
 
     def _apply_state(self, data: dict) -> None:
         self._state = data
-        dpi = [int(v) for v in data.get("dpi", [])][:6]
-        while len(dpi) < 6:
-            dpi.append(0)
-        self._dpi = dpi
-        self._active_stage = int(data.get("active_stage", 0))
-
+        self._sync_device_index()
+        self.devicesChanged.emit()
         rates = data.get("rates", [])
         rate_hz = data.get("rate_hz")
         try:
             self._rate_index = rates.index(rate_hz)
         except ValueError:
             self._rate_index = int(data.get("rate_index", 0))
+
+        if data.get("kind") == "headset":
+            self._audio_modes = list(data.get("audio_modes", []))
+            mode = data.get("audio_mode")
+            self._audio_mode_index = next(
+                (
+                    i
+                    for i, item in enumerate(self._audio_modes)
+                    if item.get("id") == mode
+                ),
+                0,
+            )
+            self.dataChanged.emit()
+            return
+
+        if data.get("kind") == "keyboard":
+            self._light_modes = list(data.get("light_modes", []))
+            mode = int(data.get("light_mode", 0))
+            self._light_mode_index = next(
+                (i for i, item in enumerate(self._light_modes) if item.get("id") == mode),
+                0,
+            )
+            self._brightness = int(data.get("brightness", 0))
+            self._light_speed = int(data.get("light_speed", 0))
+            self._light_color = data.get("light_color") or "#ffffff"
+            self._sleep_values = [int(v) for v in data.get("sleep_options", SLEEP_VALUES)]
+            sleep = int(data.get("sleep_minutes", 0))
+            self._sleep_index = (
+                self._sleep_values.index(sleep) if sleep in self._sleep_values else 0
+            )
+            self._latency_index = 1 if data.get("latency") == "speed" else 0
+            self._win_key_locked = bool(data.get("win_key_locked", False))
+            self._mac_mode = bool(data.get("mac_mode", False))
+            self.dataChanged.emit()
+            return
+
+        self._sleep_values = list(SLEEP_VALUES)
+        dpi = [int(v) for v in data.get("dpi", [])][:6]
+        while len(dpi) < 6:
+            dpi.append(0)
+        self._dpi = dpi
+        self._active_stage = int(data.get("active_stage", 0))
 
         self._debounce = int(data.get("debounce_ms", 0))
         sleep = int(data.get("sleep_minutes", 0))
@@ -262,7 +511,7 @@ class Backend(QObject):
         if not self._bin:
             self._set_error(self._error or "找不到 mchose 可执行文件")
             return False
-        self._proc.start(self._bin, ["serve"])
+        self._proc.start(self._bin, ["serve", *self._server_args])
         if not self._proc.waitForStarted(3000):
             self._set_error(f"无法启动 mchose serve: {self._proc.errorString()}")
             return False
@@ -373,7 +622,27 @@ class Backend(QObject):
 
     @Slot()
     def refresh(self) -> None:
-        self._send("status")
+        self._load_devices()
+        current = str(self._state.get("device", ""))
+        paths = [str(device.get("path", "")) for device in self._devices]
+        if current and current not in paths and self._devices:
+            self.selectDevice(self._device_index)
+        else:
+            self._send("status")
+
+    @Slot(int)
+    def selectDevice(self, index: int) -> None:
+        if not (0 <= index < len(self._devices)):
+            return
+        path = str(self._devices[index].get("path", ""))
+        if not path:
+            return
+        self._device_index = index
+        self._server_args = ["--device", path]
+        self._state = {}
+        self.devicesChanged.emit()
+        self.dataChanged.emit()
+        self._send("selectDevice", {"path": path})
 
     @Slot("QVariantList")
     def applyDpi(self, values) -> None:
@@ -417,18 +686,63 @@ class Backend(QObject):
         self._send("setProfile", {"profile": self._profile_index})
 
     @Slot()
+    def applyLight(self) -> None:
+        if not self._light_modes:
+            self._set_error("还没有读到键盘")
+            return
+        mode = int(self._light_modes[self._light_mode_index].get("id", 0))
+        self._send(
+            "setLight",
+            {
+                "mode": mode,
+                "brightness": self._brightness,
+                "speed": self._light_speed,
+                "color": self._light_color,
+            },
+        )
+
+    @Slot()
+    def applyAudioMode(self) -> None:
+        if not self._audio_modes:
+            self._set_error("还没有读到耳机")
+            return
+        mode = str(self._audio_modes[self._audio_mode_index].get("id", ""))
+        self._send("setAudioMode", {"mode": mode})
+
+    @Slot()
+    def applyPerformance(self) -> None:
+        rates = self._state.get("rates", [])
+        if not rates:
+            self._set_error("还没有读到键盘")
+            return
+        self._send(
+            "setPerformance",
+            {
+                "rate_hz": rates[self._rate_index],
+                "sleep_minutes": self._sleep_values[self._sleep_index],
+                "latency": "speed" if self._latency_index else "standard",
+                "win_key_locked": self._win_key_locked,
+                "mac_mode": self._mac_mode,
+            },
+        )
+
+    @Slot()
     def backup(self) -> None:
+        if self._is_headset():
+            self._set_error("耳机没有可备份的配置块")
+            return
         base = os.environ.get("XDG_STATE_HOME")
+        suffix = "json" if self._is_keyboard() else "bin"
         path = (
             Path(base) if base else Path.home() / ".local/state"
-        ) / "mchose" / f"gui-backup-{int(time.time())}.bin"
+        ) / "mchose" / f"gui-backup-{int(time.time())}.{suffix}"
         path.parent.mkdir(parents=True, exist_ok=True)
         self._send("backup", {"path": str(path)})
 
 
 def main() -> int:
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
-    app = QGuiApplication(sys.argv)
+    app = QGuiApplication([sys.argv[0]])
     app.setApplicationName("MCHOSE")
     app.setOrganizationName("mchose-linux")
 

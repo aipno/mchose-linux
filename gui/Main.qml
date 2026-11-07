@@ -89,7 +89,9 @@ Rectangle {
                         Hint {
                             text: backend.firmware.length > 0
                                   ? "固件 " + backend.firmware + " · " + backend.connection
-                                  : "连接设备后点刷新"
+                                  : (backend.deviceAvailable
+                                     ? backend.connection
+                                     : "连接设备后点刷新")
                         }
                     }
 
@@ -106,6 +108,19 @@ Rectangle {
                         text: "刷新"
                         enabled: !backend.busy
                         onClicked: backend.refresh()
+                    }
+                }
+
+                RowLayout {
+                    visible: backend.deviceOptions.length > 0
+                    Layout.fillWidth: true
+                    Hint { text: "设备" }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: backend.deviceOptions
+                        currentIndex: backend.deviceIndex
+                        enabled: !backend.busy
+                        onActivated: backend.selectDevice(index)
                     }
                 }
 
@@ -132,7 +147,10 @@ Rectangle {
                         }
                     }
                     Hint {
-                        text: backend.battery + "%" + (backend.charging ? " · 充电中" : "")
+                        text: backend.battery + "%"
+                              + (backend.chargeStatus.length > 0
+                                 ? " · " + backend.chargeStatus
+                                 : "")
                     }
                 }
 
@@ -144,6 +162,32 @@ Rectangle {
             }
 
             Card {
+                visible: backend.isHeadset
+                SectionTitle { text: "音效模式" }
+                Hint {
+                    text: "游戏模式 1 / 2 和音乐模式保存在耳机里，换电脑后仍然生效。"
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Hint { text: "模式" }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: backend.audioOptions
+                        currentIndex: backend.audioMode
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onActivated: backend.audioMode = index
+                    }
+                    Button {
+                        text: "应用"
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onClicked: backend.applyAudioMode()
+                    }
+                }
+            }
+
+            Card {
+                visible: !backend.isKeyboard && !backend.isHeadset
                 SectionTitle { text: "DPI" }
                 Hint { text: "六个档位会一次写入鼠标并启用全部六档；当前档位可以单独切换。" }
 
@@ -202,6 +246,137 @@ Rectangle {
             }
 
             Card {
+                visible: backend.isKeyboard
+                SectionTitle { text: "灯光" }
+                Hint { text: "颜色格式 #RRGGBB；逐键调色用 `mchose rgb` 或切换到最后一项。" }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Hint { text: "灯效" }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: backend.lightOptions
+                        currentIndex: backend.lightMode
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onActivated: backend.lightMode = index
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Hint { text: "亮度" }
+                    SpinBox {
+                        from: 0
+                        to: 100
+                        editable: true
+                        value: backend.brightness
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onValueModified: backend.brightness = value
+                    }
+                    Hint { text: "%" }
+                    Item { Layout.fillWidth: true }
+                    Hint { text: "速度" }
+                    ComboBox {
+                        model: ["1", "2", "3", "4", "5"]
+                        currentIndex: backend.lightSpeed
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onActivated: backend.lightSpeed = index
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Hint { text: "颜色" }
+                    TextField {
+                        Layout.fillWidth: true
+                        text: backend.lightColor
+                        placeholderText: "#RRGGBB"
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onTextEdited: backend.lightColor = text
+                        onEditingFinished: backend.lightColor = text
+                    }
+                    Button {
+                        text: "应用灯光"
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onClicked: backend.applyLight()
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Button {
+                        text: "备份键盘配置"
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onClicked: backend.backup()
+                    }
+                }
+            }
+
+            Card {
+                visible: backend.isKeyboard
+                SectionTitle { text: "性能" }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Hint { text: "回报率" }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: backend.rateOptions
+                        currentIndex: backend.rateIndex
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onActivated: backend.rateIndex = index
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Hint { text: "休眠" }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: backend.sleepOptions
+                        currentIndex: backend.sleepIndex
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onActivated: backend.sleepIndex = index
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Hint { text: "延迟" }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        model: backend.latencyOptions
+                        currentIndex: backend.latencyIndex
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onActivated: backend.latencyIndex = index
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    CheckBox {
+                        text: "Win 键锁定"
+                        checked: backend.winKeyLocked
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onToggled: backend.winKeyLocked = checked
+                    }
+                    CheckBox {
+                        text: "Mac 模式"
+                        checked: backend.macMode
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onToggled: backend.macMode = checked
+                    }
+                    Item { Layout.fillWidth: true }
+                    Button {
+                        text: "应用性能"
+                        enabled: backend.deviceAvailable && !backend.busy
+                        onClicked: backend.applyPerformance()
+                    }
+                }
+            }
+
+            Card {
+                visible: !backend.isKeyboard && !backend.isHeadset
                 SectionTitle { text: "性能" }
 
                 RowLayout {
@@ -277,6 +452,7 @@ Rectangle {
             }
 
             Card {
+                visible: !backend.isKeyboard && !backend.isHeadset
                 SectionTitle { text: "板载配置" }
                 RowLayout {
                     Layout.fillWidth: true

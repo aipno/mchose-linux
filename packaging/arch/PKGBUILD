@@ -1,0 +1,71 @@
+# Maintainer: mchose-linux
+pkgname=mchose
+pkgver=0.1.0
+pkgrel=2
+pkgdesc="Userspace Linux configurator for MCHOSE mice, keyboards and headsets"
+arch=('x86_64')
+url="https://github.com/aipno/mchose-linux"
+license=('MIT')
+depends=('glibc' 'pyside6')
+makedepends=('rust' 'uv')
+install=mchose.install
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+options=('!debug')
+
+build() {
+    cd "$srcdir/$pkgname-$pkgver"
+    cargo build --release --locked
+    # Create the venv outside fakeroot, then copy it into the package.
+    uv venv --system-site-packages --python /usr/bin/python3 "$srcdir/gui-venv"
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+
+    install -Dm755 target/release/mchose "$pkgdir/usr/bin/mchose"
+    install -Dm644 70-mchose.rules "$pkgdir/usr/lib/udev/rules.d/70-mchose.rules"
+
+    install -Dm644 assets/mchose.svg \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/$pkgname.svg"
+
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 docs/PROTOCOL.md "$pkgdir/usr/share/doc/$pkgname/PROTOCOL.md"
+    install -Dm644 docs/KEYBOARD.md "$pkgdir/usr/share/doc/$pkgname/KEYBOARD.md"
+    install -Dm644 docs/HEADSET.md "$pkgdir/usr/share/doc/$pkgname/HEADSET.md"
+    install -Dm644 docs/RPC.md "$pkgdir/usr/share/doc/$pkgname/RPC.md"
+
+    install -Dm644 gui/main.py "$pkgdir/usr/share/$pkgname/gui/main.py"
+    install -Dm644 gui/Main.qml "$pkgdir/usr/share/$pkgname/gui/Main.qml"
+    install -Dm644 gui/requirements.txt "$pkgdir/usr/share/$pkgname/gui/requirements.txt"
+
+    # Run Python in a uv-created venv. The venv reuses the packaged PySide6
+    # instead of installing packages into the system interpreter.
+    cp -a "$srcdir/gui-venv" "$pkgdir/usr/share/$pkgname/gui/.venv"
+    rm -f "$pkgdir/usr/share/$pkgname/gui/.venv"/bin/activate* \
+        "$pkgdir/usr/share/$pkgname/gui/.venv"/bin/deactivate.bat \
+        "$pkgdir/usr/share/$pkgname/gui/.venv"/bin/pydoc.bat \
+        "$pkgdir/usr/share/$pkgname/gui/.venv"/.gitignore \
+        "$pkgdir/usr/share/$pkgname/gui/.venv"/CACHEDIR.TAG
+
+    install -d "$pkgdir/usr/bin"
+    cat > "$pkgdir/usr/bin/mchose-gui" <<'EOF'
+#!/bin/sh
+exec /usr/share/mchose/gui/.venv/bin/python /usr/share/mchose/gui/main.py "$@"
+EOF
+    chmod 755 "$pkgdir/usr/bin/mchose-gui"
+
+    install -d "$pkgdir/usr/share/applications"
+    cat > "$pkgdir/usr/share/applications/mchose.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=MCHOSE
+Comment=Configure MCHOSE mice, keyboards and headsets
+Exec=mchose-gui
+Icon=mchose
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=mchose;mouse;keyboard;headset;
+EOF
+}

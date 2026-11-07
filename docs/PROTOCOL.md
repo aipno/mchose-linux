@@ -1,5 +1,9 @@
 # MCHOSE 厂商 HID 协议（K7 Ultra 实测）
 
+> 键盘（K99 V2 有线）使用另一套 `0xFF00` / 519 字节 feature report 协议，
+> 见 [`KEYBOARD.md`](KEYBOARD.md)；耳机（V9 PRO 等 BLK 系列）使用 `0x55` 输出/
+> 输入报告和 `0xAA` feature 报告，见 [`HEADSET.md`](HEADSET.md)。
+
 本文记录 **MCHOSE K7 Ultra**（接收器 `3837:1001`，机体 `3837:4150`，固件 `5.28.5.0`）
 在 Linux 下通过 hidraw 实测得到的协议。帧格式和命令表来自官方 M HUB 前端及社区公开文档，
 表中标注了哪些字段在本机真机上验证过。

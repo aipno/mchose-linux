@@ -1,4 +1,9 @@
-# MCHOSE mice: let the desktop user talk to the vendor configuration interface.
-# Both RealTek-assigned vendor IDs seen on MCHOSE receivers.
+# MCHOSE mice, keyboards and headsets: let the desktop user talk to the
+# vendor configuration interface.
+# 5253 / 3837: RealTek-assigned vendor IDs seen on MCHOSE receivers.
+# 258a:010c: BY Tech / SinoWealth controller used by the wired K99 V2.
+# 291d:385d: C-Media controller used by BLK headsets (V9 PRO and siblings).
 KERNEL=="hidraw*", ATTRS{idVendor}=="5253", MODE="0660", GROUP="input", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="3837", MODE="0660", GROUP="input", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="010c", MODE="0660", GROUP="input", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="291d", ATTRS{idProduct}=="385d", MODE="0660", GROUP="input", TAG+="uaccess"
