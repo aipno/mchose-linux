@@ -18,6 +18,7 @@ mkdir -p "$src"
 tar -C "$root" \
     --exclude='./target' \
     --exclude='./.git' \
+    --exclude='./gui/build' \
     --exclude='./gui/.venv' \
     --exclude='./gui/__pycache__' \
     --exclude='*.pyc' \

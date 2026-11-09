@@ -1,10 +1,8 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+build="$here/build"
 
-if [ ! -x .venv/bin/python ]; then
-    uv venv
-    uv pip install -r requirements.txt
-fi
-
-exec .venv/bin/python main.py "$@"
+cmake -S "$here" -B "$build" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$build" --parallel
+exec "$build/mchose-gui" "$@"

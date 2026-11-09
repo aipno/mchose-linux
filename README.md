@@ -27,7 +27,7 @@ V9 / X9 等同系列耳机理论上也适用。欢迎提 issue 补充实测数�
 
 鼠标：
 
-- QML GUI（PySide6）：电量、六档 DPI、回报率、去抖、休眠、LOD、板载配置、备份
+- QML GUI（C++/Qt 6）：电量、六档 DPI、回报率、去抖、休眠、LOD、板载配置、备份
 - `info` / `show` / `status --json` / `battery`：型号、固件、连接方式、电量、当前设置
 - DPI：单档修改、指定档位、一次写六档、切换当前档位
 - 回报率：125 / 500 / 1000 / 2000 / 4000 / 8000 Hz
@@ -56,7 +56,7 @@ V9 / X9 等同系列耳机理论上也适用。欢迎提 issue 补充实测数�
 
 ## 安装
 
-需要 Rust 和 cargo：
+需要 Rust 和 cargo；GUI 还需要 Qt 6（Quick / QuickControls2）开发包和 CMake：
 
 ```sh
 git clone https://github.com/aipno/mchose-linux.git
@@ -68,8 +68,9 @@ cd mchose-linux
 
 1. `cargo build --release`
 2. 把二进制装到 `~/.local/bin/mchose`
-3. 安装 udev 规则（需要输入一次 sudo 密码）
-4. 重新加载 udev
+3. 如果找到 Qt 6 开发包和 CMake，构建 GUI 并装到 `~/.local/bin/mchose-gui`
+4. 安装 udev 规则（需要输入一次 sudo 密码）
+5. 重新加载 udev
 
 装完后**重新插拔接收器/键盘/耳机**，让规则生效。确保 `~/.local/bin` 在 `PATH` 里。
 
@@ -93,7 +94,7 @@ Arch / CachyOS 可以直接构建本地包：
 
 ```sh
 ./packaging/arch/build.sh
-sudo pacman -U mchose-0.1.0-2-x86_64.pkg.tar.zst
+sudo pacman -U mchose-0.1.0-3-x86_64.pkg.tar.zst
 ```
 
 包会安装：
@@ -101,8 +102,8 @@ sudo pacman -U mchose-0.1.0-2-x86_64.pkg.tar.zst
 - `/usr/bin/mchose` 和 `/usr/bin/mchose-gui`
 - `/usr/lib/udev/rules.d/70-mchose.rules`
 - `/usr/share/icons/hicolor/scalable/apps/mchose.svg`
-- `/usr/share/doc/mchose/`、桌面启动项和 GUI 文件
-- GUI 使用 `uv` 创建的独立 venv，并复用系统 `pyside6`，不会向系统 Python 安装包
+- `/usr/share/doc/mchose/` 和桌面启动项
+- GUI 是普通的 C++/Qt 6 可执行文件，不需要 Python 或虚拟环境
 
 安装脚本只重新加载 udev 规则，不修改 `/etc`、不启用服务、不碰固件。如果之前用
 `./install.sh` 装过 `~/.local/bin/mchose`，且它在 `PATH` 里优先于 `/usr/bin`，
@@ -112,24 +113,23 @@ sudo pacman -U mchose-0.1.0-2-x86_64.pkg.tar.zst
 
 <img src="docs/gui.png" width="760" alt="mchose GUI：电量、六档 DPI、回报率、去抖、休眠、LOD 和板载配置">
 
-GUI 用 PySide6 + QML。协议仍然只由 Rust 实现：GUI 启动一个常驻的 `mchose serve`，
+GUI 用 C++/Qt 6 + QML。协议仍然只由 Rust 实现：GUI 启动一个常驻的 `mchose serve`，
 通过 stdin/stdout 的 JSON Lines 通信，点击按钮不会重新起进程、重新打开设备。
 顶部会列出所有已识别的鼠标、键盘和耳机，可以直接切换；连接耳机时显示电量、固件和
 音效模式，连接鼠标/键盘时显示对应设置。
-需要 Python 3.10+、[uv](https://docs.astral.sh/uv/) 和 PySide6 6.5+。首次运行
-`gui/run.sh` 会自动在 `gui/.venv` 创建虚拟环境并安装依赖：
+需要 Qt 6（Quick / QuickControls2）开发包和 CMake。`gui/run.sh` 会自动用 CMake
+构建并启动：
 
 ```sh
 ./gui/run.sh
 ```
 
-手动运行：
+手动构建运行：
 
 ```sh
-cd gui
-uv venv
-uv pip install -r requirements.txt
-.venv/bin/python main.py
+cmake -S gui -B gui/build -DCMAKE_BUILD_TYPE=Release
+cmake --build gui/build --parallel
+./gui/build/mchose-gui
 ```
 
 先装好 CLI 和 udev 规则（如果之前装过旧版，重新运行一次 `./install.sh` 更新二进制）。

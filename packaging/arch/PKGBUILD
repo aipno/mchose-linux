@@ -1,13 +1,13 @@
 # Maintainer: mchose-linux
 pkgname=mchose
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Userspace Linux configurator for MCHOSE mice, keyboards and headsets"
 arch=('x86_64')
 url="https://github.com/aipno/mchose-linux"
 license=('MIT')
-depends=('glibc' 'pyside6')
-makedepends=('rust' 'uv')
+depends=('glibc' 'qt6-declarative')
+makedepends=('rust' 'cmake' 'qt6-declarative')
 install=mchose.install
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')
@@ -16,8 +16,8 @@ options=('!debug')
 build() {
     cd "$srcdir/$pkgname-$pkgver"
     cargo build --release --locked
-    # Create the venv outside fakeroot, then copy it into the package.
-    uv venv --system-site-packages --python /usr/bin/python3 "$srcdir/gui-venv"
+    cmake -S gui -B gui/build -DCMAKE_BUILD_TYPE=Release
+    cmake --build gui/build --parallel
 }
 
 package() {
@@ -36,25 +36,7 @@ package() {
     install -Dm644 docs/HEADSET.md "$pkgdir/usr/share/doc/$pkgname/HEADSET.md"
     install -Dm644 docs/RPC.md "$pkgdir/usr/share/doc/$pkgname/RPC.md"
 
-    install -Dm644 gui/main.py "$pkgdir/usr/share/$pkgname/gui/main.py"
-    install -Dm644 gui/Main.qml "$pkgdir/usr/share/$pkgname/gui/Main.qml"
-    install -Dm644 gui/requirements.txt "$pkgdir/usr/share/$pkgname/gui/requirements.txt"
-
-    # Run Python in a uv-created venv. The venv reuses the packaged PySide6
-    # instead of installing packages into the system interpreter.
-    cp -a "$srcdir/gui-venv" "$pkgdir/usr/share/$pkgname/gui/.venv"
-    rm -f "$pkgdir/usr/share/$pkgname/gui/.venv"/bin/activate* \
-        "$pkgdir/usr/share/$pkgname/gui/.venv"/bin/deactivate.bat \
-        "$pkgdir/usr/share/$pkgname/gui/.venv"/bin/pydoc.bat \
-        "$pkgdir/usr/share/$pkgname/gui/.venv"/.gitignore \
-        "$pkgdir/usr/share/$pkgname/gui/.venv"/CACHEDIR.TAG
-
-    install -d "$pkgdir/usr/bin"
-    cat > "$pkgdir/usr/bin/mchose-gui" <<'EOF'
-#!/bin/sh
-exec /usr/share/mchose/gui/.venv/bin/python /usr/share/mchose/gui/main.py "$@"
-EOF
-    chmod 755 "$pkgdir/usr/bin/mchose-gui"
+    install -Dm755 gui/build/mchose-gui "$pkgdir/usr/bin/mchose-gui"
 
     install -d "$pkgdir/usr/share/applications"
     cat > "$pkgdir/usr/share/applications/mchose.desktop" <<'EOF'

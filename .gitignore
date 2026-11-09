@@ -1,5 +1,6 @@
 /target/
 mchose-config-*.bin
+gui/build/
 __pycache__/
 *.pyc
 .venv/
