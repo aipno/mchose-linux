@@ -53,6 +53,9 @@ GUI 用 `mchose devices --json` 获取可切换的设备列表：
 | `setProfile` | `profile: 0-2` | 切换板载配置 |
 | `setLight` | `mode`, `brightness`, `speed`, `color` | 键盘灯效（`color` 为 `#RRGGBB`） |
 | `setPerformance` | `rate_hz`, `sleep_minutes`, `latency`, `win_key_locked`, `mac_mode` | 键盘性能设置 |
+| `keyMap` | `layer: 0-2` | 读取一个按键层（113 键）和可改键目标列表 |
+| `setKey` | `layer`, `index`, `target` | 改键；`target` 是功能名（如 `A`）或 8 位十六进制编码 |
+| `setRgb` | `color`, `all?` / `index?` | 逐键 RGB；`all: true` 写全部灯珠，`index` 写单个键，自动切到自定义灯效 |
 | `setAudioMode` | `mode: "game1" / "game2" / "music"` | 耳机音效模式 |
 | `backup` | `path?: string` | 鼠标备份 63 字节块；键盘备份 JSON |
 | `ping` | 无 | 连通性检查，不需要设备 |
@@ -134,9 +137,33 @@ mchose --device /dev/hidraw7 serve
   "latency": "speed",
   "win_key_locked": false,
   "mac_mode": false,
-  "key_count": 113
+  "key_count": 113,
+  "key_names": ["Esc", "backquote", "Tab", "..."],
+  "key_layers": ["Default", "Fn", "Fn2"]
 }
 ```
+
+`keyMap` 的响应在上面键盘状态的基础上多出这些字段：
+
+```json
+{
+  "key_layer": 0,
+  "key_layer_name": "Default",
+  "key_map": [
+    {"index": 0, "key": "Esc", "name": "Esc", "value": "00 00 00 29"},
+    {"index": 9, "key": "A", "name": "A", "value": "00 00 00 04"}
+  ],
+  "key_targets": [
+    {"name": "默认", "value": "00 00 00 00"},
+    {"name": "A", "value": "00 00 00 04"},
+    {"name": "left shift", "value": "00 02 00 00"}
+  ]
+}
+```
+
+`key_map` 是当前层的 113 个键位；`key_targets` 是 `setKey` 可接受的
+功能名和对应编码。GUI 的改键面板直接使用这两个列表，逐键 RGB 面板从
+`key_names` 生成灯珠下拉框。
 
 耳机状态的 `kind` 是 `"headset"`，主要字段：
 

@@ -2,7 +2,7 @@
 
 本文记录 **MCHOSE K99 V2** 有线连接（`258a:010c`，BY Tech / SinoWealth 控制器）
 的厂商 HID 配置协议。命令行实现见 `src/keyboard/`，GUI 通过 `mchose serve`
-的 `setLight` / `setPerformance` 方法调用同一套代码。
+的 `setLight` / `setPerformance` / `keyMap` / `setKey` / `setRgb` 方法调用同一套代码。
 
 协议数据来自官方 M HUB 网页版 bundle，并在本机 K99 V2 上逐条读写验证。
 2.4G 接收器、宏、音乐律动和 GIF 不在当前实现范围内。

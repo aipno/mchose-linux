@@ -215,7 +215,62 @@ fn kb_state_from(
         "win_key_locked": perf.win_key_locked(),
         "mac_mode": perf.mac_mode(),
         "key_count": protocol::KEY_COUNT,
+        "key_names": protocol::KEY_NAMES.to_vec(),
+        "key_layers": protocol::LAYER_NAMES.to_vec(),
     })
+}
+
+/// Functions the GUI can map a key to. The first entry resets the key.
+fn key_targets_value() -> Value {
+    let mut targets = Vec::with_capacity(protocol::FUNCTIONS.len() + 1);
+    targets.push(json!({"name": "默认", "value": hex(&[0u8; 4])}));
+    for (name, code) in protocol::FUNCTIONS {
+        targets.push(json!({"name": name, "value": hex(code)}));
+    }
+    Value::Array(targets)
+}
+
+fn request_key_layer(request: &Value) -> R<u8> {
+    let layer = match request.get("layer") {
+        None => 0,
+        Some(value) => value
+            .as_u64()
+            .ok_or("按键层需要 0-2 的数字")?
+            .try_into()
+            .map_err(|_| "按键层超出范围")?,
+    };
+    if layer > 2 {
+        return Err("按键层需要 Default / Fn / Fn2（0-2）".into());
+    }
+    Ok(layer)
+}
+
+/// Keyboard state plus one key layer and the target catalog. This is what the
+/// GUI needs to render the key-remap panel; it costs one extra 452-byte read.
+fn kb_state_with_keys(kb: &Keyboard, layer: u8) -> R<Value> {
+    let data = protocol::KeyLayer::read(&kb.h, layer).map_err(io_error)?;
+    let mut value = kb_state_value(kb)?;
+    let keys = (0..protocol::KEY_COUNT)
+        .filter_map(|i| {
+            let code = data.get(i)?;
+            Some(json!({
+                "index": i,
+                "key": protocol::KEY_NAMES[i],
+                "value": hex(&code),
+                "name": protocol::function_name(code).unwrap_or(""),
+            }))
+        })
+        .collect::<Vec<_>>();
+    if let Some(map) = value.as_object_mut() {
+        map.insert("key_layer".into(), json!(layer));
+        map.insert(
+            "key_layer_name".into(),
+            json!(protocol::LAYER_NAMES[layer as usize]),
+        );
+        map.insert("key_map".into(), Value::Array(keys));
+        map.insert("key_targets".into(), key_targets_value());
+    }
+    Ok(value)
 }
 
 fn kb_status(kb: &Keyboard, as_json: bool) -> R {
@@ -765,6 +820,84 @@ pub fn rpc(kb: &Keyboard, method: &str, request: &Value) -> R<(String, Option<Va
             perf.write(&kb.h).map_err(io_error)?;
             Ok(("已更新性能设置".into(), Some(kb_state_value(kb)?)))
         }
+        "keyMap" => {
+            let layer = request_key_layer(request)?;
+            Ok((
+                format!("已读取按键层 {}", protocol::LAYER_NAMES[layer as usize]),
+                Some(kb_state_with_keys(kb, layer)?),
+            ))
+        }
+        "setKey" => {
+            let layer = request_key_layer(request)?;
+            let index = request
+                .get("index")
+                .and_then(Value::as_u64)
+                .ok_or("缺少参数或类型不对: index")?;
+            let index = usize::try_from(index).map_err(|_| "按键序号超出范围")?;
+            if index >= protocol::KEY_COUNT {
+                return Err(format!("按键序号需要在 0-{} 之间", protocol::KEY_COUNT - 1));
+            }
+            let target = request
+                .get("target")
+                .and_then(Value::as_str)
+                .ok_or("缺少参数或类型不对: target")?;
+            let code = protocol::function_code(target)
+                .or_else(|| protocol::parse_hex(target))
+                .ok_or_else(|| format!("未知目标按键或十六进制编码: {target}"))?;
+            let mut data = protocol::KeyLayer::read(&kb.h, layer).map_err(io_error)?;
+            let old = data.get(index).unwrap_or([0; 4]);
+            data.set(index, code)?;
+            auto_backup_keyboard(kb)?;
+            data.write(&kb.h).map_err(io_error)?;
+            let message = format!(
+                "{} / {}: {} -> {}",
+                protocol::LAYER_NAMES[layer as usize],
+                protocol::KEY_NAMES[index],
+                protocol::function_name(old).unwrap_or("?"),
+                protocol::function_name(code).unwrap_or(&hex(&code))
+            );
+            Ok((message, Some(kb_state_with_keys(kb, layer)?)))
+        }
+        "setRgb" => {
+            let color = request
+                .get("color")
+                .and_then(Value::as_str)
+                .and_then(protocol::parse_color)
+                .ok_or("颜色格式不对（需要 #RRGGBB）")?;
+            let all = request.get("all").and_then(Value::as_bool).unwrap_or(false);
+            let index = request
+                .get("index")
+                .and_then(Value::as_u64)
+                .map(|value| usize::try_from(value).map_err(|_| "按键序号超出范围"))
+                .transpose()?;
+            if all && index.is_some() {
+                return Err("all 和 index 只能选一个".into());
+            }
+            if index.is_some_and(|index| index >= protocol::KEY_COUNT) {
+                return Err(format!("按键序号需要在 0-{} 之间", protocol::KEY_COUNT - 1));
+            }
+
+            auto_backup_keyboard(kb)?;
+            let mut perf = protocol::Performance::read(&kb.h).map_err(io_error)?;
+            if perf.light_mode() != protocol::CUSTOM_LIGHT_MODE || perf.light_type() != 1 {
+                perf.set_light_mode(protocol::CUSTOM_LIGHT_MODE);
+                perf.set_light_type(1);
+                perf.write(&kb.h).map_err(io_error)?;
+            }
+            let mut diy = protocol::Diy::read(&kb.h).map_err(io_error)?;
+            let message = match index {
+                Some(index) => {
+                    diy.set(index, color)?;
+                    format!("{} = #{}", protocol::KEY_NAMES[index], hex(&color))
+                }
+                None => {
+                    diy.fill(color);
+                    format!("全部灯珠 = #{}", hex(&color))
+                }
+            };
+            diy.write(&kb.h).map_err(io_error)?;
+            Ok((message, Some(kb_state_value(kb)?)))
+        }
         "backup" => {
             let path = request.get("path").and_then(Value::as_str).map(Path::new);
             let (path, len) = save_keyboard_backup(kb, path)?;
@@ -841,5 +974,30 @@ mod tests {
         assert_eq!(value["sleep_minutes"].as_u64(), Some(3));
         assert_eq!(value["latency"].as_str(), Some("standard"));
         assert_eq!(value["key_count"].as_u64(), Some(113));
+        assert_eq!(value["key_names"].as_array().unwrap().len(), 113);
+        assert_eq!(value["key_layers"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn key_targets_start_with_reset_and_cover_the_function_table() {
+        let targets = key_targets_value();
+        let targets = targets.as_array().unwrap();
+        assert_eq!(targets[0]["name"].as_str(), Some("默认"));
+        assert_eq!(targets[0]["value"].as_str(), Some("00 00 00 00"));
+        assert_eq!(targets.len(), protocol::FUNCTIONS.len() + 1);
+        assert!(
+            targets
+                .iter()
+                .any(|target| target["name"].as_str() == Some("A")
+                    && target["value"].as_str() == Some("00 00 00 04"))
+        );
+    }
+
+    #[test]
+    fn key_layer_parameter_defaults_to_default_and_rejects_out_of_range() {
+        assert_eq!(request_key_layer(&json!({})).unwrap(), 0);
+        assert_eq!(request_key_layer(&json!({"layer": 2})).unwrap(), 2);
+        assert!(request_key_layer(&json!({"layer": 3})).is_err());
+        assert!(request_key_layer(&json!({"layer": "Default"})).is_err());
     }
 }
