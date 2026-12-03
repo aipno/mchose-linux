@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="MCHOSE Linux">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c2230"/>
+      <stop offset="1" stop-color="#0b0e14"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c6d0e4"/>
+    </linearGradient>
+    <linearGradient id="keyboard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f9fd"/>
+      <stop offset="1" stop-color="#c2cce0"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#96acff"/>
+      <stop offset="1" stop-color="#5c79ff"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="44%" r="50%">
+      <stop offset="0" stop-color="#6c8cff" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#6c8cff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity=".38"/>
+    </filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="262" r="188" fill="url(#halo)"/>
+  <rect x="2" y="2" width="508" height="508" rx="110" fill="none" stroke="#343b4c" stroke-width="2" opacity=".75"/>
+
+  <!-- Headset headband -->
+  <path d="M120 300V232c0-77 61-138 136-138s136 61 136 138v68"
+        fill="none" stroke="#3f5bd6" stroke-width="26" stroke-linecap="round"
+        opacity=".35" filter="url(#soft)"/>
+  <path d="M120 300V232c0-77 61-138 136-138s136 61 136 138v68"
+        fill="none" stroke="url(#accent)" stroke-width="22" stroke-linecap="round"/>
+  <path d="M120 300V232c0-77 61-138 136-138s136 61 136 138v68"
+        fill="none" stroke="#c3d0ff" stroke-width="5" stroke-linecap="round"
+        opacity=".55"/>
+
+  <!-- Ear cups -->
+  <rect x="86" y="278" width="68" height="108" rx="32" fill="url(#body)" filter="url(#shadow)"/>
+  <rect x="358" y="278" width="68" height="108" rx="32" fill="url(#body)" filter="url(#shadow)"/>
+  <rect x="104" y="300" width="32" height="64" rx="16" fill="url(#accent)"/>
+  <rect x="376" y="300" width="32" height="64" rx="16" fill="url(#accent)"/>
+  <rect x="112" y="314" width="16" height="36" rx="8" fill="#1a2030" opacity=".85"/>
+  <rect x="384" y="314" width="16" height="36" rx="8" fill="#1a2030" opacity=".85"/>
+
+  <!-- Keyboard -->
+  <rect x="118" y="400" width="276" height="64" rx="18" fill="url(#keyboard)" filter="url(#shadow)"/>
+  <g fill="#252c3b">
+    <rect x="133" y="414" width="22" height="14" rx="4"/>
+    <rect x="161" y="414" width="22" height="14" rx="4"/>
+    <rect x="189" y="414" width="22" height="14" rx="4"/>
+    <rect x="217" y="414" width="22" height="14" rx="4"/>
+    <rect x="245" y="414" width="22" height="14" rx="4"/>
+    <rect x="273" y="414" width="22" height="14" rx="4"/>
+    <rect x="301" y="414" width="22" height="14" rx="4"/>
+    <rect x="329" y="414" width="22" height="14" rx="4"/>
+    <rect x="357" y="414" width="22" height="14" rx="4"/>
+    <rect x="147" y="436" width="22" height="14" rx="4"/>
+    <rect x="175" y="436" width="22" height="14" rx="4"/>
+    <rect x="203" y="436" width="22" height="14" rx="4"/>
+    <rect x="231" y="436" width="22" height="14" rx="4"/>
+    <rect x="259" y="436" width="22" height="14" rx="4"/>
+    <rect x="287" y="436" width="22" height="14" rx="4"/>
+    <rect x="315" y="436" width="22" height="14" rx="4"/>
+    <rect x="343" y="436" width="22" height="14" rx="4"/>
+  </g>
+  <rect x="357" y="414" width="22" height="14" rx="4" fill="url(#accent)"/>
+  <rect x="315" y="436" width="22" height="14" rx="4" fill="url(#accent)"/>
+
+  <!-- Mouse -->
+  <path d="M256 178c-36 0-60 27-60 64v70c0 45 25 74 60 74s60-29 60-74v-70c0-37-24-64-60-64z"
+        fill="url(#body)" filter="url(#shadow)"/>
+  <path d="M256 178v98" stroke="#111827" stroke-width="5" stroke-linecap="round" opacity=".18"/>
+  <rect x="246" y="216" width="20" height="58" rx="10" fill="url(#accent)"/>
+  <rect x="252" y="224" width="6" height="42" rx="3" fill="#dbe4ff" opacity=".7"/>
+  <path d="M224 350c10 8 54 8 64 0" fill="none" stroke="url(#accent)"
+        stroke-width="8" stroke-linecap="round"/>
+  <path d="M218 226c0-23 16-38 38-43" fill="none" stroke="#ffffff"
+        stroke-width="6" stroke-linecap="round" opacity=".55"/>
+</svg>

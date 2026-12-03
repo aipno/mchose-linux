@@ -19,6 +19,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString devicePath READ devicePath NOTIFY dataChanged)
     Q_PROPERTY(QStringList deviceOptions READ deviceOptions NOTIFY devicesChanged)
     Q_PROPERTY(int deviceIndex READ deviceIndex NOTIFY devicesChanged)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(QString kind READ kind NOTIFY dataChanged)
+    Q_PROPERTY(QString kindLabel READ kindLabel NOTIFY dataChanged)
     Q_PROPERTY(int battery READ battery NOTIFY dataChanged)
     Q_PROPERTY(bool charging READ charging NOTIFY dataChanged)
     Q_PROPERTY(QString chargeStatus READ chargeStatus NOTIFY dataChanged)
@@ -43,6 +46,10 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList audioOptions READ audioOptions NOTIFY dataChanged)
     Q_PROPERTY(int audioMode READ audioMode WRITE setAudioMode NOTIFY dataChanged)
     Q_PROPERTY(QStringList lightOptions READ lightOptions NOTIFY dataChanged)
+    Q_PROPERTY(QString lightModeName READ lightModeName NOTIFY dataChanged)
+    Q_PROPERTY(bool lightBrightnessEnabled READ lightBrightnessEnabled NOTIFY dataChanged)
+    Q_PROPERTY(bool lightSpeedEnabled READ lightSpeedEnabled NOTIFY dataChanged)
+    Q_PROPERTY(bool lightColorEnabled READ lightColorEnabled NOTIFY dataChanged)
     Q_PROPERTY(int lightMode READ lightMode WRITE setLightMode NOTIFY dataChanged)
     Q_PROPERTY(int brightness READ brightness WRITE setBrightness NOTIFY dataChanged)
     Q_PROPERTY(int lightSpeed READ lightSpeed WRITE setLightSpeed NOTIFY dataChanged)
@@ -51,6 +58,17 @@ class Backend : public QObject {
     Q_PROPERTY(int latencyIndex READ latencyIndex WRITE setLatencyIndex NOTIFY dataChanged)
     Q_PROPERTY(bool winKeyLocked READ winKeyLocked WRITE setWinKeyLocked NOTIFY dataChanged)
     Q_PROPERTY(bool macMode READ macMode WRITE setMacMode NOTIFY dataChanged)
+
+    Q_PROPERTY(QStringList keyLayerOptions READ keyLayerOptions NOTIFY keysChanged)
+    Q_PROPERTY(int keyLayerIndex READ keyLayerIndex WRITE setKeyLayerIndex NOTIFY keysChanged)
+    Q_PROPERTY(QVariantList keySlots READ keySlots NOTIFY keysChanged)
+    Q_PROPERTY(QStringList keyTargetOptions READ keyTargetOptions NOTIFY keysChanged)
+    Q_PROPERTY(int keySlotIndex READ keySlotIndex WRITE setKeySlotIndex NOTIFY keysChanged)
+    Q_PROPERTY(int keyTargetIndex READ keyTargetIndex WRITE setKeyTargetIndex NOTIFY keysChanged)
+    Q_PROPERTY(QString keySelectionText READ keySelectionText NOTIFY keysChanged)
+    Q_PROPERTY(QStringList rgbTargetOptions READ rgbTargetOptions NOTIFY dataChanged)
+    Q_PROPERTY(int rgbTargetIndex READ rgbTargetIndex WRITE setRgbTargetIndex NOTIFY dataChanged)
+    Q_PROPERTY(QString rgbColor READ rgbColor WRITE setRgbColor NOTIFY dataChanged)
 
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY messageChanged)
@@ -75,6 +93,9 @@ public:
     Q_INVOKABLE void applyAudioMode();
     Q_INVOKABLE void applyPerformance();
     Q_INVOKABLE void backup();
+    Q_INVOKABLE void loadKeys();
+    Q_INVOKABLE void applyKey();
+    Q_INVOKABLE void applyRgb();
 
     bool deviceAvailable() const;
     QString name() const;
@@ -83,6 +104,9 @@ public:
     QString devicePath() const;
     QStringList deviceOptions() const;
     int deviceIndex() const;
+    QVariantList devices() const;
+    QString kind() const;
+    QString kindLabel() const;
     int battery() const;
     bool charging() const;
     QString chargeStatus() const;
@@ -114,6 +138,10 @@ public:
     int audioMode() const;
     void setAudioMode(int value);
     QStringList lightOptions() const;
+    QString lightModeName() const;
+    bool lightBrightnessEnabled() const;
+    bool lightSpeedEnabled() const;
+    bool lightColorEnabled() const;
     int lightMode() const;
     void setLightMode(int value);
     int brightness() const;
@@ -130,6 +158,22 @@ public:
     bool macMode() const;
     void setMacMode(bool value);
 
+    QStringList keyLayerOptions() const;
+    int keyLayerIndex() const;
+    void setKeyLayerIndex(int value);
+    QVariantList keySlots() const;
+    QStringList keyTargetOptions() const;
+    int keySlotIndex() const;
+    void setKeySlotIndex(int value);
+    int keyTargetIndex() const;
+    void setKeyTargetIndex(int value);
+    QString keySelectionText() const;
+    QStringList rgbTargetOptions() const;
+    int rgbTargetIndex() const;
+    void setRgbTargetIndex(int value);
+    QString rgbColor() const;
+    void setRgbColor(const QString &value);
+
     bool busy() const;
     QString statusMessage() const;
     QString errorMessage() const;
@@ -138,6 +182,7 @@ signals:
     void dataChanged();
     void devicesChanged();
     void dpiChanged();
+    void keysChanged();
     void busyChanged();
     void messageChanged();
 
@@ -148,6 +193,10 @@ private:
     void send(const QString &method, const QJsonObject &params = {});
     void handleResponse(const QByteArray &line);
     void applyState(const QJsonObject &data);
+    QJsonObject currentLightMode() const;
+    void clearKeys();
+    void maybeLoadKeys();
+    void syncKeyTargetToSlot();
     void setBusy(bool value);
     void setMessage(const QString &text);
     void setError(const QString &text);
@@ -190,4 +239,15 @@ private:
     bool m_macMode = false;
     QJsonArray m_audioModes;
     int m_audioModeIndex = 0;
+
+    QStringList m_keyLayers{"Default", "Fn", "Fn2"};
+    QStringList m_keyNames;
+    QVariantList m_keySlots;
+    QStringList m_keyTargets;
+    int m_keyLayerIndex = 0;
+    int m_keySlotIndex = 0;
+    int m_keyTargetIndex = 0;
+    QString m_keysDevice;
+    int m_rgbTargetIndex = 0;
+    QString m_rgbColor{"#ffffff"};
 };

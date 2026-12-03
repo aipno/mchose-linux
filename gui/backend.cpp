@@ -128,6 +128,40 @@ int Backend::deviceIndex() const
     return qMax(0, m_deviceIndex);
 }
 
+QVariantList Backend::devices() const
+{
+    QVariantList out;
+    for (const QJsonValue &value : m_devices) {
+        const QJsonObject object = value.toObject();
+        out.append(QVariantMap{
+            {QStringLiteral("kind"), object.value("kind").toString()},
+            {QStringLiteral("kindLabel"), object.value("kind_label").toString()},
+            {QStringLiteral("name"), object.value("name").toString()},
+            {QStringLiteral("label"), object.value("label").toString()},
+            {QStringLiteral("path"), object.value("path").toString()},
+        });
+    }
+    return out;
+}
+
+QString Backend::kind() const
+{
+    const QString value = m_state.value("kind").toString();
+    return value.isEmpty() ? QStringLiteral("unknown") : value;
+}
+
+QString Backend::kindLabel() const
+{
+    const QString value = kind();
+    if (value == "mouse")
+        return QStringLiteral("鼠标");
+    if (value == "keyboard")
+        return QStringLiteral("键盘");
+    if (value == "headset")
+        return QStringLiteral("耳机");
+    return QStringLiteral("未连接");
+}
+
 int Backend::battery() const
 {
     return m_state.value("battery").toInt();
@@ -231,6 +265,40 @@ QStringList Backend::lightOptions() const
 QStringList Backend::latencyOptions() const
 {
     return {QStringLiteral("标准模式"), QStringLiteral("速度模式")};
+}
+
+QJsonObject Backend::currentLightMode() const
+{
+    if (m_lightModes.isEmpty())
+        return {};
+    const int index = qBound(0, m_lightModeIndex, static_cast<int>(m_lightModes.size()) - 1);
+    return m_lightModes.at(index).toObject();
+}
+
+QString Backend::lightModeName() const
+{
+    return currentLightMode().value("name").toString();
+}
+
+bool Backend::lightBrightnessEnabled() const
+{
+    if (!isKeyboard() || m_lightModes.isEmpty())
+        return true;
+    return !currentLightMode().value("brightness_disabled").toBool();
+}
+
+bool Backend::lightSpeedEnabled() const
+{
+    if (!isKeyboard() || m_lightModes.isEmpty())
+        return true;
+    return !currentLightMode().value("speed_disabled").toBool();
+}
+
+bool Backend::lightColorEnabled() const
+{
+    if (!isKeyboard() || m_lightModes.isEmpty())
+        return true;
+    return !currentLightMode().value("color_disabled").toBool();
 }
 
 bool Backend::busy() const
@@ -397,6 +465,89 @@ void Backend::setMacMode(bool value)
     }
 }
 
+QStringList Backend::keyLayerOptions() const { return m_keyLayers; }
+
+int Backend::keyLayerIndex() const { return m_keyLayerIndex; }
+
+void Backend::setKeyLayerIndex(int value)
+{
+    if (value >= 0 && value < m_keyLayers.size() && value != m_keyLayerIndex) {
+        m_keyLayerIndex = value;
+        // The old layer's rows would otherwise look editable under the new layer.
+        m_keySlots.clear();
+        m_keySlotIndex = 0;
+        emit keysChanged();
+    }
+}
+
+QVariantList Backend::keySlots() const { return m_keySlots; }
+
+QStringList Backend::keyTargetOptions() const { return m_keyTargets; }
+
+int Backend::keySlotIndex() const { return m_keySlotIndex; }
+
+void Backend::setKeySlotIndex(int value)
+{
+    if (value >= 0 && value < m_keySlots.size() && value != m_keySlotIndex) {
+        m_keySlotIndex = value;
+        // Default the target to the key's current mapping so an accidental
+        // apply rewrites the same value instead of resetting the key.
+        syncKeyTargetToSlot();
+        emit keysChanged();
+    }
+}
+
+int Backend::keyTargetIndex() const { return m_keyTargetIndex; }
+
+void Backend::setKeyTargetIndex(int value)
+{
+    if (value >= 0 && value < m_keyTargets.size() && value != m_keyTargetIndex) {
+        m_keyTargetIndex = value;
+        emit keysChanged();
+    }
+}
+
+QString Backend::keySelectionText() const
+{
+    if (m_keySlotIndex < 0 || m_keySlotIndex >= m_keySlots.size())
+        return {};
+    const QVariantMap row = m_keySlots.at(m_keySlotIndex).toMap();
+    return QStringLiteral("%1 · %2 → %3（%4）")
+        .arg(row.value("index").toInt())
+        .arg(row.value("key").toString())
+        .arg(row.value("name").toString())
+        .arg(row.value("value").toString());
+}
+
+QStringList Backend::rgbTargetOptions() const
+{
+    QStringList out{QStringLiteral("全部灯珠")};
+    for (qsizetype index = 0; index < m_keyNames.size(); ++index)
+        out.append(QStringLiteral("%1 · %2").arg(index).arg(m_keyNames.at(index)));
+    return out;
+}
+
+int Backend::rgbTargetIndex() const { return m_rgbTargetIndex; }
+
+void Backend::setRgbTargetIndex(int value)
+{
+    value = qBound(0, value, m_keyNames.size());
+    if (value != m_rgbTargetIndex) {
+        m_rgbTargetIndex = value;
+        emit dataChanged();
+    }
+}
+
+QString Backend::rgbColor() const { return m_rgbColor; }
+
+void Backend::setRgbColor(const QString &value)
+{
+    if (value != m_rgbColor) {
+        m_rgbColor = value;
+        emit dataChanged();
+    }
+}
+
 // ----------------------------------------------------------------- responses
 
 void Backend::setBusy(bool value)
@@ -421,6 +572,50 @@ void Backend::setError(const QString &text)
     emit messageChanged();
 }
 
+void Backend::clearKeys()
+{
+    const bool changed =
+        !m_keyNames.isEmpty() || !m_keySlots.isEmpty() || !m_keyTargets.isEmpty();
+    m_keyNames.clear();
+    m_keySlots.clear();
+    m_keyTargets.clear();
+    m_keyLayers = {QStringLiteral("Default"), QStringLiteral("Fn"), QStringLiteral("Fn2")};
+    m_keyLayerIndex = 0;
+    m_keySlotIndex = 0;
+    m_keyTargetIndex = 0;
+    m_rgbTargetIndex = 0;
+    m_keysDevice.clear();
+    if (changed)
+        emit keysChanged();
+}
+
+void Backend::maybeLoadKeys()
+{
+    if (!isKeyboard() || m_busy || !m_keySlots.isEmpty())
+        return;
+    const QString path = devicePath();
+    if (path.isEmpty() || path == m_keysDevice)
+        return;
+
+    // Loading a layer costs a full state read plus a 452-byte block read.
+    // Defer it until the response that produced the state has been handled.
+    m_keysDevice = path;
+    QTimer::singleShot(0, this, [this] {
+        if (isKeyboard() && m_keySlots.isEmpty() && !m_busy)
+            loadKeys();
+    });
+}
+
+void Backend::syncKeyTargetToSlot()
+{
+    if (m_keySlotIndex < 0 || m_keySlotIndex >= m_keySlots.size())
+        return;
+    const QString name = m_keySlots.at(m_keySlotIndex).toMap().value("name").toString();
+    const int index = m_keyTargets.indexOf(name);
+    if (index >= 0)
+        m_keyTargetIndex = index;
+}
+
 void Backend::applyState(const QJsonObject &data)
 {
     m_state = data;
@@ -438,6 +633,8 @@ void Backend::applyState(const QJsonObject &data)
     }
     m_rateIndex = found >= 0 ? found : data.value("rate_index").toInt();
 
+    if (data.value("kind").toString() != "keyboard")
+        clearKeys();
     if (data.value("kind").toString() == "headset") {
         m_audioModes = data.value("audio_modes").toArray();
         const QJsonValue mode = data.value("audio_mode");
@@ -481,6 +678,52 @@ void Backend::applyState(const QJsonObject &data)
         m_latencyIndex = data.value("latency").toString() == "speed" ? 1 : 0;
         m_winKeyLocked = data.value("win_key_locked").toBool();
         m_macMode = data.value("mac_mode").toBool();
+
+        const QJsonArray keyNames = data.value("key_names").toArray();
+        if (!keyNames.isEmpty()) {
+            m_keyNames.clear();
+            for (const QJsonValue &value : keyNames)
+                m_keyNames.append(value.toString());
+        }
+        const QJsonArray layers = data.value("key_layers").toArray();
+        if (!layers.isEmpty()) {
+            m_keyLayers.clear();
+            for (const QJsonValue &value : layers)
+                m_keyLayers.append(value.toString());
+        }
+        m_rgbTargetIndex = qBound(0, m_rgbTargetIndex, m_keyNames.size());
+
+        if (data.contains("key_map")) {
+            m_keyLayerIndex = data.value("key_layer").toInt();
+            m_keySlots.clear();
+            for (const QJsonValue &value : data.value("key_map").toArray()) {
+                const QJsonObject row = value.toObject();
+                const int index = row.value("index").toInt();
+                const QString key = row.value("key").toString();
+                const QString name = row.value("name").toString();
+                const QString code = row.value("value").toString();
+                m_keySlots.append(QVariantMap{
+                    {QStringLiteral("index"), index},
+                    {QStringLiteral("key"), key},
+                    {QStringLiteral("name"), name},
+                    {QStringLiteral("value"), code},
+                    {QStringLiteral("label"),
+                     QStringLiteral("%1 · %2 → %3").arg(index).arg(key).arg(name)},
+                });
+            }
+            m_keyTargets.clear();
+            for (const QJsonValue &value : data.value("key_targets").toArray()) {
+                const QString name = value.toObject().value("name").toString();
+                if (!name.isEmpty())
+                    m_keyTargets.append(name);
+            }
+            m_keySlotIndex =
+                qBound(0, m_keySlotIndex, qMax(0, static_cast<int>(m_keySlots.size()) - 1));
+            m_keyTargetIndex =
+                qBound(0, m_keyTargetIndex, qMax(0, static_cast<int>(m_keyTargets.size()) - 1));
+            syncKeyTargetToSlot();
+            emit keysChanged();
+        }
         emit dataChanged();
         return;
     }
@@ -682,6 +925,7 @@ void Backend::handleResponse(const QByteArray &line)
 
     const QString message = response.value("message").toString();
     setMessage(message.isEmpty() ? QStringLiteral("完成") : message);
+    maybeLoadKeys();
 }
 
 void Backend::onStderr()
@@ -769,6 +1013,7 @@ void Backend::selectDevice(int index)
     m_deviceIndex = index;
     m_serverArgs = {"--device", path};
     m_state = {};
+    clearKeys();
     emit devicesChanged();
     emit dataChanged();
     send("selectDevice", {{"path", path}});
@@ -883,4 +1128,41 @@ void Backend::backup()
             .arg(suffix);
     QDir().mkpath(base + "/mchose");
     send("backup", {{"path", path}});
+}
+
+void Backend::loadKeys()
+{
+    if (!isKeyboard()) {
+        setError(QStringLiteral("还没有读到键盘"));
+        return;
+    }
+    m_keysDevice = devicePath();
+    send("keyMap", {{"layer", m_keyLayerIndex}});
+}
+
+void Backend::applyKey()
+{
+    if (m_keySlots.isEmpty() || m_keyTargets.isEmpty()) {
+        setError(QStringLiteral("还没有读取按键映射，先点“读取按键”"));
+        return;
+    }
+    const QVariantMap slot = m_keySlots.at(m_keySlotIndex).toMap();
+    send("setKey",
+         {{"layer", m_keyLayerIndex},
+          {"index", slot.value("index").toInt()},
+          {"target", m_keyTargets.value(m_keyTargetIndex)}});
+}
+
+void Backend::applyRgb()
+{
+    if (!isKeyboard()) {
+        setError(QStringLiteral("还没有读到键盘"));
+        return;
+    }
+    QJsonObject params{{"color", m_rgbColor}};
+    if (m_rgbTargetIndex <= 0)
+        params.insert("all", true);
+    else
+        params.insert("index", m_rgbTargetIndex - 1);
+    send("setRgb", params);
 }

@@ -37,6 +37,7 @@ V9 / X9 等同系列耳机理论上也适用。欢迎提 issue 补充实测数�
 
 键盘（K99 V2 有线）：
 
+- QML GUI：灯光、性能、Default / Fn / Fn2 改键、逐键 RGB、设备切换
 - 灯效：模式、亮度、速度、单色、多彩；逐键 RGB（自定义灯效）
 - 性能：250 / 500 / 1000 Hz 回报率、休眠、标准 / 速度延迟、Win 键锁、Mac 模式
 - 改键：Default / Fn / Fn2 三层，113 个键位，目标可用功能名或原始 4 字节编码
@@ -56,7 +57,7 @@ V9 / X9 等同系列耳机理论上也适用。欢迎提 issue 补充实测数�
 
 ## 安装
 
-需要 Rust 和 cargo；GUI 还需要 Qt 6（Quick / QuickControls2）开发包和 CMake：
+需要 Rust 和 cargo；GUI 还需要 Qt 6.5+（Quick / QuickControls2 / SVG）开发包和 CMake：
 
 ```sh
 git clone https://github.com/aipno/mchose-linux.git
@@ -111,14 +112,28 @@ sudo pacman -U mchose-0.1.0-3-x86_64.pkg.tar.zst
 
 ## GUI
 
-<img src="docs/gui.png" width="760" alt="mchose GUI：电量、六档 DPI、回报率、去抖、休眠、LOD 和板载配置">
+<img src="docs/gui.png" width="860" alt="mchose GUI：银灰壁纸、毛玻璃面板、设备导航、电量与快捷设置">
 
-GUI 用 C++/Qt 6 + QML。协议仍然只由 Rust 实现：GUI 启动一个常驻的 `mchose serve`，
-通过 stdin/stdout 的 JSON Lines 通信，点击按钮不会重新起进程、重新打开设备。
-顶部会列出所有已识别的鼠标、键盘和耳机，可以直接切换；连接耳机时显示电量、固件和
-音效模式，连接鼠标/键盘时显示对应设置。
-需要 Qt 6（Quick / QuickControls2）开发包和 CMake。`gui/run.sh` 会自动用 CMake
-构建并启动：
+GUI 用 C++/Qt 6 + QML，视觉上参考官方 M HUB 网页版：银灰渐变壁纸、磨砂玻璃面板、
+圆角卡片、胶囊形导航与按钮。窗口默认 1280×840，最小 1080×700，页面会随宽度
+自适应。
+
+左侧是设备卡片和分组导航；右侧内容区按设备类型显示：
+
+- **概览**：连接状态、电量、当前 DPI / 回报率 / 配置、常用页面快捷入口
+- **鼠标**：六档 DPI、回报率、去抖、休眠、LOD、三组板载配置
+- **键盘**：灯效模式与颜色、三层改键（可搜索键位与目标功能）、逐键 RGB、回报率、
+  延迟、休眠、Win 键锁、Mac 模式
+- **耳机**：电量、固件、游戏 / 音乐音效模式
+- **设备信息**：固件、连接方式、hidraw 路径、配置备份和运行状态
+
+协议仍然只由 Rust 实现：GUI 启动一个常驻的 `mchose serve`，通过 stdin/stdout 的
+JSON Lines 通信，点击按钮不会重新起进程、重新打开设备。多个设备同时连接时，
+在左侧设备卡片的下拉框中切换；启动时也可以指定设备。
+
+需要 Qt 6.5+（Quick / QuickControls2 / SVG）开发包和 CMake。SVG 图标通过 Qt SVG
+图片插件加载，Arch 上对应 `qt6-svg`，Debian/Ubuntu 上通常是 `libqt6svg6`。
+`gui/run.sh` 会自动用 CMake 构建并启动：
 
 ```sh
 ./gui/run.sh
@@ -133,7 +148,7 @@ cmake --build gui/build --parallel
 ```
 
 先装好 CLI 和 udev 规则（如果之前装过旧版，重新运行一次 `./install.sh` 更新二进制）。
-多个设备同时连接时，GUI 顶部可以直接选择鼠标、键盘或耳机；启动时也可以指定：
+启动时也可以直接指定鼠标、键盘或耳机：
 
 ```sh
 ./gui/run.sh --keyboard

@@ -2,507 +2,429 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Rectangle {
-    id: root
-    width: 980
-    height: 860
-    color: "#111318"
+ApplicationWindow {
+    id: window
 
-    property var dpiEdits: []
+    visible: true
+    width: 1280
+    height: 840
+    minimumWidth: 1080
+    minimumHeight: 700
+    title: "MCHOSE HUB"
+    color: "#eef0f4"
 
-    function reloadDpi() {
-        dpiEdits = backend.dpiValues.slice()
+    property int currentPage: 0
+
+    function pageAvailable(page) {
+        if (!backend.deviceAvailable)
+            return page === 0 || page === 8;
+        if (backend.kind === "mouse")
+            return [0, 1, 2, 3, 8].indexOf(page) >= 0;
+        if (backend.kind === "keyboard")
+            return [0, 2, 4, 5, 6, 8].indexOf(page) >= 0;
+        if (backend.kind === "headset")
+            return [0, 7, 8].indexOf(page) >= 0;
+        return page === 0 || page === 8;
     }
 
-    function setDpiValue(stage, value) {
-        var next = dpiEdits.slice()
-        while (next.length < 6)
-            next.push(0)
-        next[stage] = value
-        dpiEdits = next
+    function goPage(page) {
+        if (!pageAvailable(page) || page === currentPage)
+            return;
+        currentPage = page;
+        pageIntro.restart();
+    }
+
+    function pageTitle(page) {
+        switch (page) {
+        case 1: return "DPI";
+        case 2: return "性能";
+        case 3: return "板载配置";
+        case 4: return "灯光";
+        case 5: return "改键";
+        case 6: return "逐键 RGB";
+        case 7: return "音效模式";
+        case 8: return "设备信息";
+        default: return "概览";
+        }
+    }
+
+    function pageSubtitle(page) {
+        switch (page) {
+        case 1:
+            return "六档灵敏度一次写入，当前档位可以单独切换";
+        case 2:
+            if (backend.kind === "keyboard")
+                return "回报率、延迟、休眠与系统键设置";
+            return "回报率、按键去抖、休眠与抬起高度";
+        case 3:
+            return "设备内置的三组板载配置";
+        case 4:
+            return "灯效、亮度、速度与单色";
+        case 5:
+            return "Default / Fn / Fn2 三层按键映射";
+        case 6:
+            return "为全部灯珠或单个按键设置颜色";
+        case 7:
+            return "游戏模式与音乐模式保存在耳机内部";
+        case 8:
+            return backend.deviceAvailable ? "固件、连接、备份与运行状态"
+                                           : "设备状态与运行信息";
+        default:
+            return backend.deviceAvailable
+                   ? backend.kindLabel + " · " + backend.connection
+                   : "等待设备连接";
+        }
     }
 
     Connections {
         target: backend
-        function onDpiChanged() {
-            root.reloadDpi()
+
+        function onDataChanged() {
+            if (!window.pageAvailable(window.currentPage))
+                window.currentPage = 0;
+        }
+
+        function onDevicesChanged() {
+            if (!window.pageAvailable(window.currentPage))
+                window.currentPage = 0;
         }
     }
 
-    Component.onCompleted: reloadDpi()
-
-    component Card: Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: body.implicitHeight + 36
-        color: "#1b1e25"
-        radius: 12
-        border.width: 1
-        border.color: "#2a2f3a"
-
-        default property alias content: body.data
-
-        ColumnLayout {
-            id: body
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 18
-            spacing: 12
-        }
-    }
-
-    component SectionTitle: Label {
-        font.pixelSize: 16
-        font.bold: true
-        color: "#eef1f7"
-    }
-
-    component Hint: Label {
-        font.pixelSize: 12
-        color: "#8b93a7"
-    }
-
-    ScrollView {
+    AppBackground {
         anchors.fill: parent
-        contentWidth: availableWidth
-        clip: true
+    }
 
-        ColumnLayout {
-            width: root.width - 56
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 16
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.headerHeight
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 26
+                anchors.rightMargin: 22
+                spacing: 12
+
+                Image {
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 34
+                    source: Theme.icon("app-icon")
+                    sourceSize.width: 128
+                    sourceSize.height: 128
+                    smooth: true
+                }
+
+                Text {
+                    text: "MCHOSE"
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 16
+                    font.weight: Font.Bold
+                    font.letterSpacing: 2.2
+                }
+
+                Rectangle {
+                    implicitWidth: 36
+                    implicitHeight: 20
+                    radius: 10
+                    color: Theme.accent
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "HUB"
+                        color: Theme.textOnDark
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 9
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.3
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 14
+                    color: Qt.rgba(0, 0, 0, 0.13)
+                }
+
+                Text {
+                    text: "Linux 配置工具"
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 11
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    implicitWidth: statusPill.implicitWidth + 26
+                    implicitHeight: 34
+                    radius: 17
+                    color: Qt.rgba(1, 1, 1, 0.36)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.58)
+
+                    RowLayout {
+                        id: statusPill
+                        anchors.centerIn: parent
+                        spacing: 8
+
+                        Rectangle {
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: backend.deviceAvailable ? Theme.success : Theme.textTertiary
+                        }
+
+                        Text {
+                            text: backend.deviceAvailable ? backend.name : "未连接设备"
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        Rectangle {
+                            visible: backend.deviceAvailable
+                            width: 1
+                            height: 10
+                            color: Qt.rgba(0, 0, 0, 0.12)
+                        }
+
+                        Text {
+                            visible: backend.deviceAvailable
+                            text: backend.battery + "%"
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 10
+                        }
+                    }
+                }
+
+                Image {
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 18
+                    visible: backend.busy
+                    source: Theme.icon("refresh")
+                    opacity: 0.5
+
+                    RotationAnimator on rotation {
+                        running: backend.busy
+                        loops: Animation.Infinite
+                        from: 0
+                        to: 360
+                        duration: 900
+                    }
+                }
+
+                AppButton {
+                    iconOnly: true
+                    icon: "refresh"
+                    variant: "secondary"
+                    enabled: !backend.busy
+                    onClicked: backend.refresh()
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 24
+            Layout.rightMargin: 24
+            Layout.bottomMargin: 24
+            spacing: 18
+
+            Sidebar {
+                Layout.preferredWidth: Theme.sidebarWidth
+                Layout.fillHeight: true
+                currentPage: window.currentPage
+                onPageRequested: function(page) { window.goPage(page) }
+            }
 
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 24
-            }
+                Layout.fillHeight: true
 
-            Card {
-                RowLayout {
-                    Layout.fillWidth: true
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.topMargin: 3
+                    anchors.bottomMargin: -3
+                    radius: Theme.radiusPanel
+                    color: Qt.rgba(0, 0, 0, 0.055)
+                }
+
+                Rectangle {
+                    id: panel
+                    anchors.fill: parent
+                    radius: Theme.radiusPanel
+                    color: Theme.surface
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.72)
+
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.58) }
+                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.30) }
+                    }
 
                     ColumnLayout {
-                        spacing: 2
-                        SectionTitle {
-                            text: backend.name
-                        }
-                        Hint {
-                            text: backend.firmware.length > 0
-                                  ? "固件 " + backend.firmware + " · " + backend.connection
-                                  : (backend.deviceAvailable
-                                     ? backend.connection
-                                     : "连接设备后点刷新")
-                        }
-                    }
+                    anchors.fill: parent
+                    anchors.margins: Theme.pagePadding
+                    spacing: 18
 
-                    Item { Layout.fillWidth: true }
-
-                    BusyIndicator {
-                        running: backend.busy
-                        visible: running
-                        implicitWidth: 28
-                        implicitHeight: 28
-                    }
-
-                    Button {
-                        text: "刷新"
-                        enabled: !backend.busy
-                        onClicked: backend.refresh()
-                    }
-                }
-
-                RowLayout {
-                    visible: backend.deviceOptions.length > 0
-                    Layout.fillWidth: true
-                    Hint { text: "设备" }
-                    ComboBox {
+                    RowLayout {
                         Layout.fillWidth: true
-                        model: backend.deviceOptions
-                        currentIndex: backend.deviceIndex
-                        enabled: !backend.busy
-                        onActivated: backend.selectDevice(index)
-                    }
-                }
+                        spacing: 16
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "电量" }
-                    ProgressBar {
-                        Layout.fillWidth: true
-                        from: 0
-                        to: 100
-                        value: backend.battery
-                        background: Rectangle {
-                            implicitHeight: 8
-                            radius: 4
-                            color: "#2a2f3a"
-                        }
-                        contentItem: Item {
-                            Rectangle {
-                                width: parent.width * (backend.battery / 100)
-                                height: parent.height
-                                radius: 4
-                                color: backend.battery <= 20 ? "#ff6b6b" : "#6c8cff"
-                            }
-                        }
-                    }
-                    Hint {
-                        text: backend.battery + "%"
-                              + (backend.chargeStatus.length > 0
-                                 ? " · " + backend.chargeStatus
-                                 : "")
-                    }
-                }
-
-                Hint {
-                    text: backend.devicePath.length > 0
-                          ? backend.devicePath + " · " + backend.connection
-                          : "未连接"
-                }
-            }
-
-            Card {
-                visible: backend.isHeadset
-                SectionTitle { text: "音效模式" }
-                Hint {
-                    text: "游戏模式 1 / 2 和音乐模式保存在耳机里，换电脑后仍然生效。"
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "模式" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.audioOptions
-                        currentIndex: backend.audioMode
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.audioMode = index
-                    }
-                    Button {
-                        text: "应用"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyAudioMode()
-                    }
-                }
-            }
-
-            Card {
-                visible: !backend.isKeyboard && !backend.isHeadset
-                SectionTitle { text: "DPI" }
-                Hint { text: "六个档位会一次写入鼠标并启用全部六档；当前档位可以单独切换。" }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 3
-                    columnSpacing: 16
-                    rowSpacing: 10
-
-                    Repeater {
-                        model: 6
-
-                        delegate: ColumnLayout {
-                            required property int index
-
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 4
+                            spacing: 3
 
-                            Hint { text: "第 " + (index + 1) + " 档" }
-
-                            SpinBox {
+                            Text {
                                 Layout.fillWidth: true
-                                from: 50
-                                to: backend.dpiMax
-                                stepSize: 50
-                                editable: true
-                                value: root.dpiEdits.length > index ? root.dpiEdits[index] : 0
-                                enabled: backend.deviceAvailable && !backend.busy
-                                onValueModified: root.setDpiValue(index, value)
+                                text: window.pageTitle(window.currentPage)
+                                color: Theme.textPrimary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 24
+                                font.weight: Font.Bold
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: window.pageSubtitle(window.currentPage)
+                                color: Theme.textSecondary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        Rectangle {
+                            visible: backend.deviceAvailable
+                            implicitWidth: pageStatus.implicitWidth + 24
+                            implicitHeight: 30
+                            radius: 15
+                            color: Qt.rgba(1, 1, 1, 0.32)
+                            border.width: 1
+                            border.color: Qt.rgba(1, 1, 1, 0.5)
+
+                            RowLayout {
+                                id: pageStatus
+                                anchors.centerIn: parent
+                                spacing: 7
+
+                                Rectangle {
+                                    width: 5
+                                    height: 5
+                                    radius: 2.5
+                                    color: Theme.stageColors[Math.max(0, Math.min(5, backend.activeStage))]
+                                    visible: backend.kind === "mouse"
+                                }
+
+                                Text {
+                                    text: backend.kindLabel + " · " + backend.battery + "%"
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 10
+                                    font.weight: Font.Medium
+                                }
                             }
                         }
                     }
-                }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "当前档位" }
-                    ComboBox {
+                    StackLayout {
+                        id: pages
                         Layout.fillWidth: true
-                        model: ["第 1 档", "第 2 档", "第 3 档", "第 4 档", "第 5 档", "第 6 档"]
-                        currentIndex: backend.activeStage
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.activeStage = index
+                        Layout.fillHeight: true
+                        currentIndex: window.currentPage
+                        opacity: 1
+                        transform: Translate { id: pageShift; y: 0 }
+
+                        OverviewPage {
+                            onPageRequested: function(index) { window.goPage(index) }
+                        }
+
+                        DpiPage {}
+
+                        PerformancePage {}
+
+                        ProfilesPage {}
+
+                        LightingPage {}
+
+                        KeysPage {}
+
+                        RgbPage {}
+
+                        AudioPage {}
+
+                        DevicePage {}
                     }
-                    Button {
-                        text: "应用 DPI"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyDpi(root.dpiEdits)
-                    }
-                    Button {
-                        text: "切换档位"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyStage()
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Rectangle {
+                            width: 6
+                            height: 6
+                            radius: 3
+                            color: backend.errorMessage.length > 0 ? Theme.danger
+                                   : (backend.busy ? Theme.warning : Theme.success)
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: backend.errorMessage.length > 0
+                                  ? backend.errorMessage
+                                  : (backend.busy ? "正在与设备通信…"
+                                     : (backend.statusMessage.length > 0
+                                        ? backend.statusMessage
+                                        : (backend.deviceAvailable
+                                           ? "就绪 · 设置直接写入设备"
+                                           : "等待设备连接")))
+                            color: backend.errorMessage.length > 0 ? Theme.danger
+                                                                   : Theme.textTertiary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: "mchose serve"
+                            color: Theme.textTertiary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 9
+                            font.letterSpacing: 0.6
+                        }
                     }
                 }
             }
+        }
+        }
+    }
 
-            Card {
-                visible: backend.isKeyboard
-                SectionTitle { text: "灯光" }
-                Hint { text: "颜色格式 #RRGGBB；逐键调色用 `mchose rgb` 或切换到最后一项。" }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "灯效" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.lightOptions
-                        currentIndex: backend.lightMode
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.lightMode = index
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "亮度" }
-                    SpinBox {
-                        from: 0
-                        to: 100
-                        editable: true
-                        value: backend.brightness
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onValueModified: backend.brightness = value
-                    }
-                    Hint { text: "%" }
-                    Item { Layout.fillWidth: true }
-                    Hint { text: "速度" }
-                    ComboBox {
-                        model: ["1", "2", "3", "4", "5"]
-                        currentIndex: backend.lightSpeed
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.lightSpeed = index
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "颜色" }
-                    TextField {
-                        Layout.fillWidth: true
-                        text: backend.lightColor
-                        placeholderText: "#RRGGBB"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onTextEdited: backend.lightColor = text
-                        onEditingFinished: backend.lightColor = text
-                    }
-                    Button {
-                        text: "应用灯光"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyLight()
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Button {
-                        text: "备份键盘配置"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.backup()
-                    }
-                }
-            }
-
-            Card {
-                visible: backend.isKeyboard
-                SectionTitle { text: "性能" }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "回报率" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.rateOptions
-                        currentIndex: backend.rateIndex
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.rateIndex = index
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "休眠" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.sleepOptions
-                        currentIndex: backend.sleepIndex
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.sleepIndex = index
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "延迟" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.latencyOptions
-                        currentIndex: backend.latencyIndex
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.latencyIndex = index
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    CheckBox {
-                        text: "Win 键锁定"
-                        checked: backend.winKeyLocked
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onToggled: backend.winKeyLocked = checked
-                    }
-                    CheckBox {
-                        text: "Mac 模式"
-                        checked: backend.macMode
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onToggled: backend.macMode = checked
-                    }
-                    Item { Layout.fillWidth: true }
-                    Button {
-                        text: "应用性能"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyPerformance()
-                    }
-                }
-            }
-
-            Card {
-                visible: !backend.isKeyboard && !backend.isHeadset
-                SectionTitle { text: "性能" }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "回报率" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.rateOptions
-                        currentIndex: backend.rateIndex
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.rateIndex = index
-                    }
-                    Button {
-                        text: "应用"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyRate()
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "去抖" }
-                    SpinBox {
-                        from: 0
-                        to: 30
-                        editable: true
-                        value: backend.debounceMs
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onValueModified: backend.debounceMs = value
-                    }
-                    Hint { text: "ms" }
-                    Item { Layout.fillWidth: true }
-                    Button {
-                        text: "应用"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyDebounce()
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "休眠" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.sleepOptions
-                        currentIndex: backend.sleepIndex
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.sleepIndex = index
-                    }
-                    Button {
-                        text: "应用"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applySleep()
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "抬起高度" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.lodOptions
-                        currentIndex: backend.lodIndex
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.lodIndex = index
-                    }
-                    Button {
-                        text: "应用"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyLod()
-                    }
-                }
-            }
-
-            Card {
-                visible: !backend.isKeyboard && !backend.isHeadset
-                SectionTitle { text: "板载配置" }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Hint { text: "配置" }
-                    ComboBox {
-                        Layout.fillWidth: true
-                        model: backend.profileOptions
-                        currentIndex: backend.profileIndex
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onActivated: backend.profileIndex = index
-                    }
-                    Button {
-                        text: "切换"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.applyProfile()
-                    }
-                    Button {
-                        text: "备份当前配置"
-                        enabled: backend.deviceAvailable && !backend.busy
-                        onClicked: backend.backup()
-                    }
-                }
-            }
-
-            Card {
-                RowLayout {
-                    Layout.fillWidth: true
-                    BusyIndicator {
-                        running: backend.busy
-                        visible: running
-                        implicitWidth: 24
-                        implicitHeight: 24
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: backend.errorMessage.length > 0
-                              ? backend.errorMessage
-                              : (backend.statusMessage.length > 0
-                                 ? backend.statusMessage
-                                 : (backend.deviceAvailable ? "就绪" : "尚未读取到设备"))
-                        color: backend.errorMessage.length > 0 ? "#ff7b72" : "#8b93a7"
-                    }
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 24
-            }
+    ParallelAnimation {
+        id: pageIntro
+        NumberAnimation {
+            target: pages
+            property: "opacity"
+            from: 0.2
+            to: 1
+            duration: 200
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: pageShift
+            property: "y"
+            from: 10
+            to: 0
+            duration: 250
+            easing.type: Easing.OutCubic
         }
     }
 }

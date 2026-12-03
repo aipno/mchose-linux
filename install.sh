@@ -23,5 +23,5 @@ if command -v cmake >/dev/null 2>&1 \
     install -Dm755 gui/build/mchose-gui "${HOME}/.local/bin/mchose-gui"
     printf 'GUI: %s/.local/bin/mchose-gui\n' "$HOME"
 else
-    printf '提示: 未检测到 Qt 6 开发包或 cmake，GUI 未安装；安装 qt6-declarative qt6-base cmake 后重新运行 ./install.sh\n'
+    printf '提示: 未检测到 Qt 6 开发包或 cmake，GUI 未安装；安装 qt6-base qt6-declarative qt6-svg cmake 后重新运行 ./install.sh\n'
 fi
