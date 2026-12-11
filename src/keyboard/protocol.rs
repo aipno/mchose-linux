@@ -334,13 +334,7 @@ impl Performance {
         self.packed(mode)
             .map(|b| {
                 let (hi, lo) = (b >> 4, b & 0x0F);
-                if hi > 4 {
-                    hi
-                } else if lo > 4 {
-                    lo
-                } else {
-                    lo
-                }
+                if hi > 4 { hi } else { lo }
             })
             .unwrap_or(0)
     }

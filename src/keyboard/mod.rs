@@ -595,7 +595,7 @@ fn kb_rgb(kb: &Keyboard, args: &[String]) -> R {
 
 fn decode_hex(value: &str) -> R<Vec<u8>> {
     let clean = value.trim().replace([' ', '\n', '\r', '\t'], "");
-    if !clean.is_ascii() || clean.len() % 2 != 0 {
+    if !clean.is_ascii() || !clean.len().is_multiple_of(2) {
         return Err("十六进制数据长度必须是偶数且只含 ASCII 十六进制字符".into());
     }
     let mut out = Vec::with_capacity(clean.len() / 2);
@@ -772,11 +772,11 @@ pub fn rpc(kb: &Keyboard, method: &str, request: &Value) -> R<(String, Option<Va
                     changed = true;
                 }
             }
-            if let Some(on) = request.get("multi").and_then(Value::as_bool) {
-                if has_slot {
-                    perf.set_multi_color(mode, if on { 7 } else { 0 })?;
-                    changed = true;
-                }
+            if let Some(on) = request.get("multi").and_then(Value::as_bool)
+                && has_slot
+            {
+                perf.set_multi_color(mode, if on { 7 } else { 0 })?;
+                changed = true;
             }
             let color = request
                 .get("color")
@@ -786,12 +786,12 @@ pub fn rpc(kb: &Keyboard, method: &str, request: &Value) -> R<(String, Option<Va
                 auto_backup_keyboard(kb)?;
                 perf.write(&kb.h).map_err(io_error)?;
             }
-            if let Some(rgb) = color {
-                if protocol::Light::color_offset(mode).is_some() {
-                    let mut light = protocol::Light::read(&kb.h).map_err(io_error)?;
-                    light.set_color(mode, rgb)?;
-                    light.write(&kb.h).map_err(io_error)?;
-                }
+            if let Some(rgb) = color
+                && protocol::Light::color_offset(mode).is_some()
+            {
+                let mut light = protocol::Light::read(&kb.h).map_err(io_error)?;
+                light.set_color(mode, rgb)?;
+                light.write(&kb.h).map_err(io_error)?;
             }
             Ok(("已更新灯光".into(), Some(kb_state_value(kb)?)))
         }

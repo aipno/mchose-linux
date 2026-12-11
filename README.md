@@ -55,6 +55,22 @@ V9 / X9 等同系列耳机理论上也适用。欢迎提 issue 补充实测数�
 音乐律动、GIF、固件升级；耳机的 EQ、空间音效、麦克风降噪等依赖 Windows
 音频驱动的设置。键盘只验证了 K99 V2 有线（`258a:010c`）。
 
+## 开发
+
+仓库自带 Makefile，常用目标：
+
+```sh
+make              # 构建 CLI（release）
+make check        # 格式检查 + clippy + 测试
+make gui          # 构建 Qt/QML GUI
+make run          # 构建并启动 GUI
+make install      # 安装 CLI、GUI 和 udev 规则（需要 sudo）
+make package      # 构建 Arch 包
+make help         # 查看全部目标
+```
+
+`make run-cli ARGS="status --json"` 可以直接运行构建好的 CLI。
+
 ## 安装
 
 需要 Rust 和 cargo；GUI 还需要 Qt 6.5+（Quick / QuickControls2 / SVG）开发包和 CMake：
