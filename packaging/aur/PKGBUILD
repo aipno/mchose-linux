@@ -10,7 +10,7 @@ depends=('glibc' 'qt6-declarative' 'qt6-svg')
 makedepends=('rust' 'cmake' 'qt6-declarative')
 install=mchose.install
 source=("$pkgname-$pkgver.tar.gz::https://github.com/aipno/mchose-linux/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP') # 发布前运行 updpkgsums 填入真实校验和
+sha256sums=('d70876dd8997ed5b9965e453205785f16661f0685bdce602ae67425db792a6d2')
 options=('!debug')
 
 build() {

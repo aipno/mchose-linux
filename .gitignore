@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .venv/
 *.pkg.tar.zst
+packaging/aur/*.tar.gz

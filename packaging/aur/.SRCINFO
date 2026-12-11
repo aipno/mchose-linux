@@ -1,0 +1,19 @@
+pkgbase = mchose
+	pkgdesc = Userspace Linux configurator for MCHOSE mice, keyboards and headsets
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/aipno/mchose-linux
+	install = mchose.install
+	arch = x86_64
+	license = MIT
+	makedepends = rust
+	makedepends = cmake
+	makedepends = qt6-declarative
+	depends = glibc
+	depends = qt6-declarative
+	depends = qt6-svg
+	options = !debug
+	source = mchose-0.1.0.tar.gz::https://github.com/aipno/mchose-linux/archive/refs/tags/v0.1.0.tar.gz
+	sha256sums = d70876dd8997ed5b9965e453205785f16661f0685bdce602ae67425db792a6d2
+
+pkgname = mchose
