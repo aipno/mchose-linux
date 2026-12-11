@@ -143,10 +143,22 @@ PageScrollView {
                            ? Theme.textPrimary
                            : (audioHover.hovered ? Qt.rgba(1, 1, 1, 0.46)
                                                  : Qt.rgba(1, 1, 1, 0.24))
+                    scale: audioTap.pressed ? 0.985 : 1
                     border.width: 1
                     border.color: backend.audioMode === index
                                   ? Theme.textPrimary : Qt.rgba(1, 1, 1, 0.45)
-                    Behavior on color { ColorAnimation { duration: 160 } }
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: audioHover.hovered || audioTap.pressed
+                                      || backend.audioMode === index ? 160 : 0
+                        }
+                    }
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: audioTap.pressed ? 110 : 0
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -192,6 +204,7 @@ PageScrollView {
                     }
 
                     TapHandler {
+                        id: audioTap
                         enabled: backend.deviceAvailable && !backend.busy
                         onTapped: backend.audioMode = audioCard.index
                     }

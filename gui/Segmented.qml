@@ -41,10 +41,17 @@ Item {
                 radius: height / 2
                 color: root.currentIndex === index
                        ? "#ffffff"
-                       : (segmentHover.hovered ? Qt.rgba(0, 0, 0, 0.045) : "transparent")
+                       : (segmentTap.pressed ? Qt.rgba(0, 0, 0, 0.085)
+                                             : (segmentHover.hovered ? Qt.rgba(0, 0, 0, 0.045)
+                                                                     : "transparent"))
                 border.width: root.currentIndex === index ? 1 : 0
                 border.color: Qt.rgba(0, 0, 0, 0.05)
-                Behavior on color { ColorAnimation { duration: 130 } }
+                Behavior on color {
+                    ColorAnimation {
+                        duration: segmentHover.hovered || segmentTap.pressed
+                                  || root.currentIndex === index ? 130 : 0
+                    }
+                }
 
                 Text {
                     anchors.centerIn: parent
@@ -67,6 +74,7 @@ Item {
                 }
 
                 TapHandler {
+                    id: segmentTap
                     enabled: root.enabled
                     onTapped: root.activated(segment.index)
                 }

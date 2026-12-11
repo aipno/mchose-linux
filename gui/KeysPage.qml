@@ -128,11 +128,17 @@ PageScrollView {
                             radius: 10
                             color: backend.keySlotIndex === modelData.orig
                                    ? Qt.rgba(1, 1, 1, 0.62)
-                                   : (keyHover.hovered ? Qt.rgba(1, 1, 1, 0.32)
-                                                       : "transparent")
+                                   : (keyTap.pressed ? Qt.rgba(1, 1, 1, 0.42)
+                                                     : (keyHover.hovered ? Qt.rgba(1, 1, 1, 0.32)
+                                                                         : "transparent"))
                             border.width: backend.keySlotIndex === modelData.orig ? 1 : 0
                             border.color: Qt.rgba(1, 1, 1, 0.7)
-                            Behavior on color { ColorAnimation { duration: 110 } }
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: keyHover.hovered || keyTap.pressed
+                                              || backend.keySlotIndex === modelData.orig ? 110 : 0
+                                }
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -174,6 +180,7 @@ PageScrollView {
                             }
 
                             TapHandler {
+                                id: keyTap
                                 enabled: backend.deviceAvailable && !backend.busy
                                 onTapped: backend.keySlotIndex = keyRow.modelData.orig
                             }

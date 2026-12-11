@@ -44,11 +44,23 @@ PageScrollView {
                            ? Qt.rgba(1, 1, 1, 0.64)
                            : (profileHover.hovered ? Qt.rgba(1, 1, 1, 0.36)
                                                    : Qt.rgba(1, 1, 1, 0.20))
+                    scale: profileTap.pressed ? 0.98 : 1
                     border.width: backend.profileIndex === index ? 1 : 1
                     border.color: backend.profileIndex === index
                                   ? Qt.rgba(0, 0, 0, 0.55)
                                   : Qt.rgba(1, 1, 1, 0.42)
-                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: profileHover.hovered || profileTap.pressed
+                                      || backend.profileIndex === index ? 140 : 0
+                        }
+                    }
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: profileTap.pressed ? 100 : 0
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     ColumnLayout {
                         anchors.centerIn: parent
@@ -87,6 +99,7 @@ PageScrollView {
                     }
 
                     TapHandler {
+                        id: profileTap
                         enabled: backend.deviceAvailable && !backend.busy
                         onTapped: backend.profileIndex = profileCard.index
                     }

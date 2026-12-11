@@ -22,7 +22,7 @@ Rectangle {
     implicitWidth: iconOnly ? h : contentRow.implicitWidth + hPad * 2
     radius: h / 2
     opacity: enabled ? 1 : 0.38
-    scale: tap.pressed && enabled ? 0.975 : 1
+    scale: tap.pressed && enabled ? 0.96 : 1
 
     color: {
         if (!enabled)
@@ -59,18 +59,25 @@ Rectangle {
     }
 
     function pressedColor() {
+        // 近黑主按钮只能向亮部走；比 hover 再亮一档，按下才看得出来。
         if (isPrimary)
-            return "#000000";
+            return "#3d3d3d";
         if (isDanger)
-            return Qt.rgba(0.92, 0.29, 0.24, 0.24);
-        return Qt.rgba(0, 0, 0, 0.11);
+            return Qt.rgba(0.92, 0.29, 0.24, 0.32);
+        return Qt.rgba(0, 0, 0, 0.14);
     }
 
     Behavior on color {
-        ColorAnimation { duration: 120 }
+        ColorAnimation {
+            // 进入 hover/按下时渐变，离开时立即复位，避免新旧按钮同时播放动画。
+            duration: tap.pressed ? 60 : (hover.hovered ? 160 : 0)
+        }
     }
     Behavior on scale {
-        NumberAnimation { duration: 100; easing.type: Easing.OutCubic }
+        NumberAnimation {
+            duration: tap.pressed ? 80 : (hover.hovered ? 160 : 0)
+            easing.type: Easing.OutCubic
+        }
     }
 
     Row {

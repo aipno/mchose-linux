@@ -13,9 +13,12 @@ Rectangle {
     implicitHeight: 40
     implicitWidth: 200
     radius: 10
+    // 侧边栏切换必须干脆：hover、按下和选中都立即生效，不做颜色过渡，
+    // 否则点击新项时旧项还在播放退场动画。
     color: selected ? Theme.navActive
-                    : (hover.hovered ? Qt.rgba(0, 0, 0, 0.045) : "transparent")
-    Behavior on color { ColorAnimation { duration: 150 } }
+                    : (navTap.pressed ? Qt.rgba(0, 0, 0, 0.085)
+                                      : (hover.hovered ? Qt.rgba(0, 0, 0, 0.045)
+                                                       : "transparent"))
 
     Image {
         anchors.left: parent.left
@@ -59,6 +62,7 @@ Rectangle {
     }
 
     TapHandler {
+        id: navTap
         onTapped: root.clicked()
     }
 }

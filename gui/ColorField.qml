@@ -102,8 +102,12 @@ Item {
                     border.width: root.value.toLowerCase() === String(modelData).toLowerCase() ? 2 : 1
                     border.color: root.value.toLowerCase() === String(modelData).toLowerCase()
                                   ? Theme.textPrimary : Qt.rgba(0, 0, 0, 0.1)
-                    scale: presetHover.hovered ? 1.12 : 1
-                    Behavior on scale { NumberAnimation { duration: 110 } }
+                    scale: presetTap.pressed ? 0.92 : (presetHover.hovered ? 1.12 : 1)
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: presetHover.hovered || presetTap.pressed ? 110 : 0
+                        }
+                    }
 
                     HoverHandler {
                         id: presetHover
@@ -112,6 +116,7 @@ Item {
                     }
 
                     TapHandler {
+                        id: presetTap
                         enabled: root.enabled
                         onTapped: {
                             field.text = modelData;

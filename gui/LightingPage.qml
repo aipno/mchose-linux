@@ -130,9 +130,22 @@ PageScrollView {
                     radius: 12
                     color: backend.lightMode === index
                            ? Theme.textPrimary
-                           : (modeHover.hovered ? Qt.rgba(0, 0, 0, 0.07)
-                                                : Qt.rgba(0, 0, 0, 0.035))
-                    Behavior on color { ColorAnimation { duration: 130 } }
+                           : (modeTap.pressed ? Qt.rgba(0, 0, 0, 0.11)
+                                              : (modeHover.hovered ? Qt.rgba(0, 0, 0, 0.07)
+                                                                   : Qt.rgba(0, 0, 0, 0.035)))
+                    scale: modeTap.pressed ? 0.96 : 1
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: modeHover.hovered || modeTap.pressed
+                                      || backend.lightMode === index ? 130 : 0
+                        }
+                    }
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: modeTap.pressed ? 90 : 0
+                            easing.type: Easing.OutCubic
+                        }
+                    }
 
                     Text {
                         anchors.centerIn: parent
@@ -155,6 +168,7 @@ PageScrollView {
                     }
 
                     TapHandler {
+                        id: modeTap
                         enabled: backend.deviceAvailable && !backend.busy
                         onTapped: backend.lightMode = modeTile.index
                     }

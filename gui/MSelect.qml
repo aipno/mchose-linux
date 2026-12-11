@@ -54,11 +54,16 @@ Item {
         id: field
         anchors.fill: parent
         radius: height / 2
-        color: popup.visible ? Theme.insetStrong
-                             : (hover.hovered ? Theme.insetHover : Qt.rgba(0, 0, 0, 0.06))
+        color: popup.visible || fieldTap.pressed ? Theme.insetStrong
+                                                 : (hover.hovered ? Theme.insetHover
+                                                                  : Qt.rgba(0, 0, 0, 0.06))
         border.width: popup.visible ? 1 : 0
         border.color: Qt.rgba(0, 0, 0, 0.35)
-        Behavior on color { ColorAnimation { duration: 120 } }
+        Behavior on color {
+            ColorAnimation {
+                duration: hover.hovered || fieldTap.pressed || popup.visible ? 120 : 0
+            }
+        }
     }
 
     Text {
@@ -95,6 +100,7 @@ Item {
     }
 
     TapHandler {
+        id: fieldTap
         enabled: root.enabled
         onTapped: root.openPopup()
     }

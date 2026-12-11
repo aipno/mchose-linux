@@ -12,10 +12,21 @@ Rectangle {
 
     implicitHeight: 82
     radius: 16
-    color: hover.hovered ? Qt.rgba(1, 1, 1, 0.54) : Qt.rgba(1, 1, 1, 0.30)
+    color: tileTap.pressed ? Qt.rgba(1, 1, 1, 0.66)
+                           : (hover.hovered ? Qt.rgba(1, 1, 1, 0.54)
+                                            : Qt.rgba(1, 1, 1, 0.30))
+    scale: tileTap.pressed ? 0.985 : 1
     border.width: 1
     border.color: Qt.rgba(1, 1, 1, 0.48)
-    Behavior on color { ColorAnimation { duration: 130 } }
+    Behavior on color {
+        ColorAnimation { duration: hover.hovered || tileTap.pressed ? 130 : 0 }
+    }
+    Behavior on scale {
+        NumberAnimation {
+            duration: tileTap.pressed ? 110 : 0
+            easing.type: Easing.OutCubic
+        }
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -75,6 +86,7 @@ Rectangle {
     }
 
     TapHandler {
+        id: tileTap
         onTapped: root.clicked()
     }
 }
